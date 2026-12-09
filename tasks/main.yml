@@ -49433,12 +49433,13 @@
   - reboot_required
   - restrict_strategy
 
-- name: Remove the -f option from all Audit config files
+- name: Remove the -f option from other Audit rules files
   ansible.builtin.lineinfile:
     path: '{{ item }}'
-    regexp: ^\s*(?:-f)\s+.*$
+    regexp: ^[ \t]*-f.*$
     state: absent
-  loop: '{{ find_rules_d.files | map(attribute=''path'') | list + [''/etc/audit/audit.rules''] }}'
+  loop: '{{ find_rules_d.files | map(attribute=''path'') | reject(''equalto'', ''/etc/audit/rules.d/immutable.rules'') | list
+    }}'
   when:
   - DISA_STIG_RHEL_10_500035 | bool
   - audit_rules_system_shutdown | bool
@@ -49462,9 +49463,132 @@
   - reboot_required
   - restrict_strategy
 
+- name: Check if Audit failure mode target files exist
+  ansible.builtin.stat:
+    path: '{{ item }}'
+  register: audit_failure_files_stat
+  loop:
+  - /etc/audit/audit.rules
+  - /etc/audit/rules.d/immutable.rules
+  when:
+  - DISA_STIG_RHEL_10_500035 | bool
+  - audit_rules_system_shutdown | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-87352-1
+  - DISA-STIG-RHEL-10-500035
+  - NIST-800-53-AU-5(b)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-24
+  - audit_rules_system_shutdown
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
+- name: Read existing Audit failure mode target files
+  ansible.builtin.slurp:
+    src: '{{ item.item }}'
+  register: audit_failure_files_content
+  loop: '{{ audit_failure_files_stat.results }}'
+  when:
+  - DISA_STIG_RHEL_10_500035 | bool
+  - audit_rules_system_shutdown | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - item.stat.exists
+  tags:
+  - CCE-87352-1
+  - DISA-STIG-RHEL-10-500035
+  - NIST-800-53-AU-5(b)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-24
+  - audit_rules_system_shutdown
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
+- name: Check for a unique selected Audit failure mode before any immutable marker
+  ansible.builtin.set_fact:
+    audit_failure_mode_correct_files: "{{\n  audit_failure_mode_correct_files | default({})\n  | combine({item.item.item:\
+      \ (\n    audit_failure_file_content | regex_findall('^[ \\t]*-f', multiline=True) | length == 1\n    and audit_failure_file_content\
+      \ is search(\n      '^-f[ \\t]+' ~ (var_audit_failure_mode | string | regex_escape) ~ '[ \\t]*$', multiline=True)\n\
+      \    and audit_failure_file_content is not search('(?ms)^[ \\t]*-e[ \\t]*2[ \\t]*$.*^[ \\t]*-f')\n  )})\n}}"
+  vars:
+    audit_failure_file_content: '{{ item.content | default('''') | b64decode }}'
+  loop: '{{ audit_failure_files_content.results }}'
+  when:
+  - DISA_STIG_RHEL_10_500035 | bool
+  - audit_rules_system_shutdown | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-87352-1
+  - DISA-STIG-RHEL-10-500035
+  - NIST-800-53-AU-5(b)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-24
+  - audit_rules_system_shutdown
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
+- name: Remove incorrect or duplicate -f options from Audit target files
+  ansible.builtin.lineinfile:
+    path: '{{ item }}'
+    regexp: ^[ \t]*-f.*$
+    state: absent
+  loop:
+  - /etc/audit/audit.rules
+  - /etc/audit/rules.d/immutable.rules
+  when:
+  - DISA_STIG_RHEL_10_500035 | bool
+  - audit_rules_system_shutdown | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - not audit_failure_mode_correct_files[item]
+  tags:
+  - CCE-87352-1
+  - DISA-STIG-RHEL-10-500035
+  - NIST-800-53-AU-5(b)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-24
+  - audit_rules_system_shutdown
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
 - name: Add Audit -f option into /etc/audit/rules.d/immutable.rules and /etc/audit/audit.rules
   ansible.builtin.lineinfile:
-    insertbefore: ^\s*-e\s+2\s*$
+    insertbefore: ^[ \t]*-e[ \t]*2[ \t]*$
     firstmatch: true
     path: '{{ item }}'
     create: true
@@ -49483,6 +49607,39 @@
   - restrict_strategy | bool
   - '"audit" in ansible_facts.packages'
   - '"kernel-core" in ansible_facts.packages'
+  - not audit_failure_mode_correct_files[item]
+  tags:
+  - CCE-87352-1
+  - DISA-STIG-RHEL-10-500035
+  - NIST-800-53-AU-5(b)
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-SC-24
+  - audit_rules_system_shutdown
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - reboot_required
+  - restrict_strategy
+
+- name: Ensure permissions on correctly configured Audit failure mode files
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: file
+    mode: '0600'
+  loop:
+  - /etc/audit/audit.rules
+  - /etc/audit/rules.d/immutable.rules
+  when:
+  - DISA_STIG_RHEL_10_500035 | bool
+  - audit_rules_system_shutdown | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - reboot_required | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - audit_failure_mode_correct_files[item]
   tags:
   - CCE-87352-1
   - DISA-STIG-RHEL-10-500035
