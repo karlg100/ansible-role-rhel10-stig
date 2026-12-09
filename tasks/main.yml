@@ -29160,7 +29160,7 @@
     paths: /etc/tmpfiles.d/
     file_type: file
     patterns: '*.conf'
-  register: rootfiles_configured_bash_logout_found_files
+  register: rootfiles_configured_found_files
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29180,12 +29180,40 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove existing configuration
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove /root/.bash_logout configuration from other files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: ^C\s+/root/\.bash_logout.+$
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_logout([ \t]+|$)
     state: absent
-  loop: '{{ rootfiles_configured_bash_logout_found_files.files }}'
+  loop: '{{ rootfiles_configured_found_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - item.path != '/etc/tmpfiles.d/rootfiles.conf'
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Count /root/.bash_logout entries in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_logout([ \t]+|$)
+    state: absent
+  check_mode: true
+  changed_when: false
+  register: rootfiles_configured_bash_logout_entries
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29205,14 +29233,39 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove duplicate /root/.bash_logout entries from rootfiles.conf
   ansible.builtin.lineinfile:
     path: /etc/tmpfiles.d/rootfiles.conf
-    create: true
-    regexp: (?i)/usr/share/rootfiles/.bash_logout
-    mode: '0644'
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_logout([ \t]+|$)
+    state: absent
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - (rootfiles_configured_bash_logout_entries.found | default(0)) > 1
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Configure /root/.bash_logout in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_logout([ \t]+|$)
     line: C /root/.bash_logout 600 root root - /usr/share/rootfiles/.bash_logout
     state: present
+    create: true
+    mode: '0644'
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29232,37 +29285,40 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Find configuration files
-  ansible.builtin.find:
-    paths: /etc/tmpfiles.d/
-    file_type: file
-    patterns: '*.conf'
-  register: rootfiles_configured_bash_profile_found_files
-  when:
-  - DISA_STIG_RHEL_10_400335 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - rootfiles_configured | bool
-  - '"rootfiles" in ansible_facts.packages'
-  tags:
-  - CCE-86476-9
-  - DISA-STIG-RHEL-10-400335
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - rootfiles_configured
-
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove existing configuration
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove /root/.bash_profile configuration from other files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: ^C\s+/root/\.bash_profile.+$
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_profile([ \t]+|$)
     state: absent
-  loop: '{{ rootfiles_configured_bash_profile_found_files.files }}'
+  loop: '{{ rootfiles_configured_found_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - item.path != '/etc/tmpfiles.d/rootfiles.conf'
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Count /root/.bash_profile entries in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_profile([ \t]+|$)
+    state: absent
+  check_mode: true
+  changed_when: false
+  register: rootfiles_configured_bash_profile_entries
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29282,14 +29338,39 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove duplicate /root/.bash_profile entries from rootfiles.conf
   ansible.builtin.lineinfile:
     path: /etc/tmpfiles.d/rootfiles.conf
-    create: true
-    regexp: (?i)/usr/share/rootfiles/.bash_profile
-    mode: '0644'
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_profile([ \t]+|$)
+    state: absent
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - (rootfiles_configured_bash_profile_entries.found | default(0)) > 1
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Configure /root/.bash_profile in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bash_profile([ \t]+|$)
     line: C /root/.bash_profile 600 root root - /usr/share/rootfiles/.bash_profile
     state: present
+    create: true
+    mode: '0644'
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29309,37 +29390,40 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Find configuration files
-  ansible.builtin.find:
-    paths: /etc/tmpfiles.d/
-    file_type: file
-    patterns: '*.conf'
-  register: rootfiles_configured_bashrc_found_files
-  when:
-  - DISA_STIG_RHEL_10_400335 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - rootfiles_configured | bool
-  - '"rootfiles" in ansible_facts.packages'
-  tags:
-  - CCE-86476-9
-  - DISA-STIG-RHEL-10-400335
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - rootfiles_configured
-
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove existing configuration
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove /root/.bashrc configuration from other files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: ^C\s+/root/\.bashrc.+$
+    regexp: ^[ \t]*C[ \t]+/root/\.bashrc([ \t]+|$)
     state: absent
-  loop: '{{ rootfiles_configured_bashrc_found_files.files }}'
+  loop: '{{ rootfiles_configured_found_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - item.path != '/etc/tmpfiles.d/rootfiles.conf'
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Count /root/.bashrc entries in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bashrc([ \t]+|$)
+    state: absent
+  check_mode: true
+  changed_when: false
+  register: rootfiles_configured_bashrc_entries
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29359,14 +29443,39 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove duplicate /root/.bashrc entries from rootfiles.conf
   ansible.builtin.lineinfile:
     path: /etc/tmpfiles.d/rootfiles.conf
-    create: true
-    regexp: (?i)/usr/share/rootfiles/.bashrc
-    mode: '0644'
+    regexp: ^[ \t]*C[ \t]+/root/\.bashrc([ \t]+|$)
+    state: absent
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - (rootfiles_configured_bashrc_entries.found | default(0)) > 1
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Configure /root/.bashrc in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.bashrc([ \t]+|$)
     line: C /root/.bashrc 600 root root - /usr/share/rootfiles/.bashrc
     state: present
+    create: true
+    mode: '0644'
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29386,37 +29495,40 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Find configuration files
-  ansible.builtin.find:
-    paths: /etc/tmpfiles.d/
-    file_type: file
-    patterns: '*.conf'
-  register: rootfiles_configured_cshrc_found_files
-  when:
-  - DISA_STIG_RHEL_10_400335 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - rootfiles_configured | bool
-  - '"rootfiles" in ansible_facts.packages'
-  tags:
-  - CCE-86476-9
-  - DISA-STIG-RHEL-10-400335
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - rootfiles_configured
-
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove existing configuration
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove /root/.cshrc configuration from other files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: ^C\s+/root/\.cshrc.+$
+    regexp: ^[ \t]*C[ \t]+/root/\.cshrc([ \t]+|$)
     state: absent
-  loop: '{{ rootfiles_configured_cshrc_found_files.files }}'
+  loop: '{{ rootfiles_configured_found_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - item.path != '/etc/tmpfiles.d/rootfiles.conf'
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Count /root/.cshrc entries in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.cshrc([ \t]+|$)
+    state: absent
+  check_mode: true
+  changed_when: false
+  register: rootfiles_configured_cshrc_entries
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29436,14 +29548,39 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove duplicate /root/.cshrc entries from rootfiles.conf
   ansible.builtin.lineinfile:
     path: /etc/tmpfiles.d/rootfiles.conf
-    create: true
-    regexp: (?i)/usr/share/rootfiles/.cshrc
-    mode: '0644'
+    regexp: ^[ \t]*C[ \t]+/root/\.cshrc([ \t]+|$)
+    state: absent
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - (rootfiles_configured_cshrc_entries.found | default(0)) > 1
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Configure /root/.cshrc in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.cshrc([ \t]+|$)
     line: C /root/.cshrc 600 root root - /usr/share/rootfiles/.cshrc
     state: present
+    create: true
+    mode: '0644'
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29463,37 +29600,40 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Find configuration files
-  ansible.builtin.find:
-    paths: /etc/tmpfiles.d/
-    file_type: file
-    patterns: '*.conf'
-  register: rootfiles_configured_tcshrc_found_files
-  when:
-  - DISA_STIG_RHEL_10_400335 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - rootfiles_configured | bool
-  - '"rootfiles" in ansible_facts.packages'
-  tags:
-  - CCE-86476-9
-  - DISA-STIG-RHEL-10-400335
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - rootfiles_configured
-
-- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove existing configuration
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove /root/.tcshrc configuration from other files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: ^C\s+/root/\.tcshrc.+$
+    regexp: ^[ \t]*C[ \t]+/root/\.tcshrc([ \t]+|$)
     state: absent
-  loop: '{{ rootfiles_configured_tcshrc_found_files.files }}'
+  loop: '{{ rootfiles_configured_found_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - item.path != '/etc/tmpfiles.d/rootfiles.conf'
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Count /root/.tcshrc entries in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.tcshrc([ \t]+|$)
+    state: absent
+  check_mode: true
+  changed_when: false
+  register: rootfiles_configured_tcshrc_entries
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
@@ -29513,14 +29653,39 @@
   - no_reboot_needed
   - rootfiles_configured
 
-- name: Ensure rootfiles tmpfile.d is Configured Correctly
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Remove duplicate /root/.tcshrc entries from rootfiles.conf
   ansible.builtin.lineinfile:
     path: /etc/tmpfiles.d/rootfiles.conf
-    create: true
-    regexp: (?i)/usr/share/rootfiles/.tcshrc
-    mode: '0644'
+    regexp: ^[ \t]*C[ \t]+/root/\.tcshrc([ \t]+|$)
+    state: absent
+  when:
+  - DISA_STIG_RHEL_10_400335 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rootfiles_configured | bool
+  - '"rootfiles" in ansible_facts.packages'
+  - (rootfiles_configured_tcshrc_entries.found | default(0)) > 1
+  tags:
+  - CCE-86476-9
+  - DISA-STIG-RHEL-10-400335
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rootfiles_configured
+
+- name: Ensure rootfiles tmpfile.d is Configured Correctly - Configure /root/.tcshrc in rootfiles.conf
+  ansible.builtin.lineinfile:
+    path: /etc/tmpfiles.d/rootfiles.conf
+    regexp: ^[ \t]*C[ \t]+/root/\.tcshrc([ \t]+|$)
     line: C /root/.tcshrc 600 root root - /usr/share/rootfiles/.tcshrc
     state: present
+    create: true
+    mode: '0644'
   when:
   - DISA_STIG_RHEL_10_400335 | bool
   - configure_strategy | bool
