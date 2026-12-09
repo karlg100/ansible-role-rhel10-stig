@@ -18703,6 +18703,7 @@
     cmd: ip -o link show
   register: network_interfaces
   changed_when: false
+  check_mode: false
   when:
   - DISA_STIG_RHEL_10_800020 | bool
   - low_complexity | bool
@@ -18731,7 +18732,16 @@
 
 - name: Ensure System is Not Acting as a Network Sniffer - Disable promiscuous mode
   ansible.builtin.command:
-    cmd: ip link set dev {{ (item.split(':')[1] | trim).split('@')[0] }} multicast off promisc off
+    argv:
+    - ip
+    - link
+    - set
+    - dev
+    - '{{ (item.split('':'')[1] | trim).split(''@'')[0] }}'
+    - multicast
+    - 'off'
+    - promisc
+    - 'off'
   changed_when: true
   loop: '{{ network_interfaces.stdout_lines }}'
   when:
@@ -18743,7 +18753,9 @@
   - no_reboot_needed | bool
   - restrict_strategy | bool
   - ansible_virtualization_type not in ["docker", "lxc", "openvz", "podman", "container"]
-  - network_interfaces.stdout_lines is defined and item.split(':') | length >= 3
+  - network_interfaces.stdout_lines is defined
+  - item.split(':') | length >= 3
+  - item.split(':')[2] is search('<([^>]*,)?PROMISC(,|>)')
   tags:
   - CCE-88985-7
   - DISA-STIG-RHEL-10-800020
