@@ -17486,9 +17486,12 @@
   - no_reboot_needed
   - rsyslog_cron_logging
 
-- name: Ensure cron Is Logging To Rsyslog - Remove multilined cron.* action() entries from rsyslog.conf
-  ansible.builtin.shell: sed -i '/^[[:space:]]*cron\.\*.*action(/,/)/d' /etc/rsyslog.conf
-  changed_when: true
+- name: Ensure cron Is Logging To Rsyslog - Find rsyslog Configuration Files
+  ansible.builtin.find:
+    paths: /etc/rsyslog.d
+    patterns: '*.conf'
+    recurse: true
+  register: _rsyslog_config_files
   when:
   - DISA_STIG_RHEL_10_200648 | bool
   - configure_strategy | bool
@@ -17510,10 +17513,19 @@
   - no_reboot_needed
   - rsyslog_cron_logging
 
-- name: Ensure cron Is Logging To Rsyslog - Remove multilined cron.* action() entries from rsyslog.d/*.conf
-  ansible.builtin.shell: find /etc/rsyslog.d -type f -name "*.conf" -exec sed -i '/^[[:space:]]*cron\.\*.*action(/,/)/d' {}
-    +
-  changed_when: true
+- name: Ensure cron Is Logging To Rsyslog - Remove cron.* action() Blocks
+  ansible.builtin.replace:
+    path: '{{ item }}'
+    regexp: '(?imx)
+
+      ^[ \t]*cron\.\*[ \t]+action[ \t]*\(
+
+      (?:[^()"''\#]|"(?:\\.|[^"\\])*"|''(?:\\.|[^''\\])*''|\#[^\n]*(?:\n|$))*
+
+      \)[ \t]*(?:\#[^\n]*)?(?:\n|$)'
+    replace: ''
+  loop: '{{ [''/etc/rsyslog.conf''] + (_rsyslog_config_files.files | map(attribute=''path'') | list) }}'
+  register: rsyslog_cron_blocks
   when:
   - DISA_STIG_RHEL_10_200648 | bool
   - configure_strategy | bool
@@ -17535,37 +17547,13 @@
   - no_reboot_needed
   - rsyslog_cron_logging
 
-- name: Remove *.* entries pointing to /var/log/cron from rsyslog.conf
+- name: Ensure cron Is Logging To Rsyslog - Remove All-Facility Entries Pointing to /var/log/cron
   ansible.builtin.lineinfile:
-    path: /etc/rsyslog.conf
-    create: false
-    regexp: (?i)^\s*\*\.\*\s+/var/log/cron\s*$
+    path: '{{ item }}'
+    regexp: ^\s*\*\.\*\s+/var/log/cron\s*$
     state: absent
-  when:
-  - DISA_STIG_RHEL_10_200648 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - rsyslog_cron_logging | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"rsyslog" in ansible_facts.packages'
-  tags:
-  - CCE-90383-1
-  - DISA-STIG-RHEL-10-200648
-  - NIST-800-53-CM-6(a)
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - rsyslog_cron_logging
-
-- name: Ensure cron Is Logging To Rsyslog - Remove *.* entries pointing to /var/log/cron from rsyslog.d/*.conf
-  ansible.builtin.shell: find /etc/rsyslog.d -type f -name "*.conf" -exec sed -i '\#^\s*\*\.\*\s\+/var/log/cron\s*$#d' {}
-    +
-  changed_when: true
+  loop: '{{ [''/etc/rsyslog.conf''] + (_rsyslog_config_files.files | map(attribute=''path'') | list) }}'
+  register: rsyslog_cron_wildcards
   when:
   - DISA_STIG_RHEL_10_200648 | bool
   - configure_strategy | bool
@@ -17590,7 +17578,7 @@
 - name: Ensure cron Is Logging To Rsyslog - Check if the parameter cron.* is configured in /etc/rsyslog.conf
   ansible.builtin.lineinfile:
     path: /etc/rsyslog.conf
-    regexp: ^\s*{{ "cron.*"| regex_escape }}
+    regexp: ^\s*{{ "cron.*"| regex_escape }}\s+
     state: absent
   check_mode: true
   changed_when: false
@@ -17620,7 +17608,9 @@
   ansible.builtin.find:
     paths:
     - /etc/rsyslog.d
-    contains: ^\s*{{ "cron.*"| regex_escape }}
+    contains: ^\s*{{ "cron.*"| regex_escape }}\s+
+    recurse: 'no'
+    patterns: '*.conf'
   register: _config_dir_has_parameter
   when:
   - DISA_STIG_RHEL_10_200648 | bool
@@ -17671,7 +17661,7 @@
 - name: Ensure cron Is Logging To Rsyslog - Check if the parameter cron.* is configured correctly in /etc/rsyslog.conf
   ansible.builtin.lineinfile:
     path: /etc/rsyslog.conf
-    regexp: ^\s*{{ "cron.*"| regex_escape }}/var/log/cron$
+    regexp: ^\s*{{ "cron.*"| regex_escape }}\s+/var/log/cron$
     state: absent
   check_mode: true
   changed_when: false
@@ -17702,7 +17692,9 @@
   ansible.builtin.find:
     paths:
     - /etc/rsyslog.d
-    contains: ^\s*{{ "cron.*"| regex_escape }}/var/log/cron$
+    contains: ^\s*{{ "cron.*"| regex_escape }}\s+/var/log/cron$
+    recurse: 'no'
+    patterns: '*.conf'
   register: _config_dir_correctly
   when:
   - DISA_STIG_RHEL_10_200648 | bool
@@ -17731,9 +17723,10 @@
     ansible.builtin.lineinfile:
       path: /etc/rsyslog.conf
       create: false
-      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}
+      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}\s+
       mode: '0644'
       state: absent
+    register: rsyslog_cron_config_file_cleanup
   - name: Check if /etc/rsyslog.d exists
     ansible.builtin.stat:
       path: /etc/rsyslog.d
@@ -17741,28 +17734,31 @@
   - name: Check if the parameter cron.* is present in /etc/rsyslog.d
     ansible.builtin.find:
       paths: /etc/rsyslog.d
-      recurse: 'yes'
+      recurse: 'no'
       follow: 'no'
-      contains: ^\s*{{ "cron.*"| regex_escape }}
+      patterns: '*.conf'
+      contains: ^\s*{{ "cron.*"| regex_escape }}\s+
     register: _etc_rsyslog_d_has_parameter
     when: _etc_rsyslog_d_exists.stat.isdir is defined and _etc_rsyslog_d_exists.stat.isdir
   - name: Remove parameter from files in /etc/rsyslog.d
     ansible.builtin.lineinfile:
       path: '{{ item.path }}'
       create: false
-      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}
+      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}\s+
       mode: '0644'
       state: absent
     with_items: '{{ _etc_rsyslog_d_has_parameter.files | default([]) }}'
+    register: rsyslog_cron_config_dir_cleanup
     when: _etc_rsyslog_d_has_parameter.matched > 0
   - name: Insert correct line to /etc/rsyslog.d/cron.conf
     ansible.builtin.lineinfile:
       path: /etc/rsyslog.d/cron.conf
       create: true
-      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}
+      regexp: (?i)^\s*{{ "cron.*"| regex_escape }}\s+
       mode: '0644'
       line: cron.* /var/log/cron
       state: present
+    register: rsyslog_cron_config
   when:
   - DISA_STIG_RHEL_10_200648 | bool
   - configure_strategy | bool
@@ -17787,7 +17783,7 @@
   - no_reboot_needed
   - rsyslog_cron_logging
 
-- name: Ensure cron Is Logging To Rsyslog - Restart the rsyslog service now
+- name: Ensure cron Is Logging To Rsyslog - Restart the rsyslog Service
   ansible.builtin.service:
     name: rsyslog
     state: restarted
@@ -17801,6 +17797,8 @@
   - rsyslog_cron_logging | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"rsyslog" in ansible_facts.packages'
+  - rsyslog_cron_blocks is changed or rsyslog_cron_wildcards is changed or rsyslog_cron_config_file_cleanup is changed or
+    rsyslog_cron_config_dir_cleanup is changed or rsyslog_cron_config is changed
   tags:
   - CCE-90383-1
   - DISA-STIG-RHEL-10-200648
