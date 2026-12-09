@@ -41321,9 +41321,30 @@
   - medium_severity
   - no_reboot_needed
 
-- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Restore ownership of openssh-server files
-  ansible.builtin.command: rpm --setugids openssh-server
-  changed_when: true
+- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Verify ownership and permissions of OpenSSH
+    server package
+  ansible.builtin.command:
+    argv:
+    - rpm
+    - --verify
+    - --nodeps
+    - --nosignature
+    - --noscripts
+    - --nofiledigest
+    - --nosize
+    - --nomtime
+    - --nordev
+    - --nocaps
+    - --nolinkto
+    - --noghost
+    - openssh-server
+  register: file_permissions_sshd_config_not_modified_verify
+  changed_when: false
+  check_mode: false
+  failed_when: "file_permissions_sshd_config_not_modified_verify.rc not in [0, 1] or file_permissions_sshd_config_not_modified_verify.stderr\
+    \ | length > 0 or (file_permissions_sshd_config_not_modified_verify.rc == 1 and\n file_permissions_sshd_config_not_modified_verify.stdout_lines\
+    \ | length == 0) or\n(file_permissions_sshd_config_not_modified_verify.stdout_lines |\n reject('match', '^[.][M.][.][.][.][U.][G.][.][.]\
+    \ ') | list | length > 0)"
   when:
   - DISA_STIG_RHEL_10_700590 | bool
   - file_permissions_sshd_config_not_modified | bool
@@ -41346,9 +41367,12 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Restore permissions of openssh-server files
-  ansible.builtin.command: rpm --setperms openssh-server
-  changed_when: true
+- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Restore ownership of openssh-server files
+  ansible.builtin.command:
+    argv:
+    - rpm
+    - --setugids
+    - openssh-server
   when:
   - DISA_STIG_RHEL_10_700590 | bool
   - file_permissions_sshd_config_not_modified | bool
@@ -41358,6 +41382,83 @@
   - no_reboot_needed | bool
   - restrict_strategy | bool
   - '"kernel-core" in ansible_facts.packages'
+  - file_permissions_sshd_config_not_modified_verify.stdout_lines | select('match', '^.....(U.|.G)') | list | length > 0
+  changed_when: true
+  tags:
+  - CCE-89828-8
+  - DISA-STIG-RHEL-10-700590
+  - NIST-800-53-AC-17(a)
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-CM-6(a)
+  - file_permissions_sshd_config_not_modified
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Restore permissions of openssh-server files
+  ansible.builtin.command:
+    argv:
+    - rpm
+    - --setperms
+    - openssh-server
+  when:
+  - DISA_STIG_RHEL_10_700590 | bool
+  - file_permissions_sshd_config_not_modified | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - file_permissions_sshd_config_not_modified_verify.stdout_lines | select('match', '^.M') | list | length > 0 or file_permissions_sshd_config_not_modified_verify.stdout_lines
+    | select('match', '^.....(U.|.G)') | list | length > 0
+  changed_when: true
+  tags:
+  - CCE-89828-8
+  - DISA-STIG-RHEL-10-700590
+  - NIST-800-53-AC-17(a)
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-CM-6(a)
+  - file_permissions_sshd_config_not_modified
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: Verify Permissions on SSH Server Configuration Files Are Not Modified - Confirm ownership and permissions of OpenSSH
+    server package
+  ansible.builtin.command:
+    argv:
+    - rpm
+    - --verify
+    - --nodeps
+    - --nosignature
+    - --noscripts
+    - --nofiledigest
+    - --nosize
+    - --nomtime
+    - --nordev
+    - --nocaps
+    - --nolinkto
+    - --noghost
+    - openssh-server
+  register: file_permissions_sshd_config_not_modified_verify_after
+  changed_when: false
+  failed_when: file_permissions_sshd_config_not_modified_verify_after.rc != 0 or file_permissions_sshd_config_not_modified_verify_after.stdout
+    | length > 0 or file_permissions_sshd_config_not_modified_verify_after.stderr | length > 0
+  when:
+  - DISA_STIG_RHEL_10_700590 | bool
+  - file_permissions_sshd_config_not_modified | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - not ansible_check_mode
   tags:
   - CCE-89828-8
   - DISA-STIG-RHEL-10-700590
