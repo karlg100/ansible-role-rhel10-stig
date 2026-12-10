@@ -46804,10 +46804,34 @@
   - no_reboot_needed
   - sssd_certificate_verification
 
+- name: Check whether the main SSSD configuration exists
+  ansible.builtin.stat:
+    path: /etc/sssd/sssd.conf
+  register: sssd_certificate_main_config
+  when:
+  - DISA_STIG_RHEL_10_701230 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - medium_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - sssd_certificate_verification | bool
+  - '"sssd-common" in ansible_facts.packages'
+  tags:
+  - CCE-86192-2
+  - DISA-STIG-RHEL-10-701230
+  - NIST-800-53-IA-2(11)
+  - configure_strategy
+  - low_complexity
+  - medium_disruption
+  - medium_severity
+  - no_reboot_needed
+  - sssd_certificate_verification
+
 - name: Read SSSD certificate verification settings in precedence order
   ansible.builtin.slurp:
     src: '{{ item }}'
-  loop: '{{ [''/etc/sssd/sssd.conf''] + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
+  loop: '{{ ([''/etc/sssd/sssd.conf''] if sssd_certificate_main_config.stat.exists else []) + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
   register: sssd_certificate_configuration
   when:
   - DISA_STIG_RHEL_10_701230 | bool
@@ -46883,7 +46907,7 @@
     option: certificate_verification
     state: absent
     mode: '0600'
-  loop: '{{ [''/etc/sssd/sssd.conf''] + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
+  loop: '{{ ([''/etc/sssd/sssd.conf''] if sssd_certificate_main_config.stat.exists else []) + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
   when:
   - DISA_STIG_RHEL_10_701230 | bool
   - configure_strategy | bool
