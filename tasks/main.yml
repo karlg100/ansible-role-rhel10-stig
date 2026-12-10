@@ -17810,13 +17810,12 @@
   - no_reboot_needed
   - rsyslog_cron_logging
 
-- name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: search for omfwd action directive in rsyslog include
-    files'
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Find rsyslog include files
   ansible.builtin.find:
-    paths: /etc/rsyslog.d/
-    pattern: '*.conf'
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_includes_with_directive
+    paths: /etc/rsyslog.d
+    patterns: '*.conf'
+    file_type: any
+  register: rsyslog_omfwd_includes
   when:
   - DISA_STIG_RHEL_10_200644 | bool
   - configure_strategy | bool
@@ -17838,13 +17837,12 @@
   - no_reboot_needed
   - rsyslog_omfwd_authmode
 
-- name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: search for omfwd action directive in rsyslog main
-    config file'
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Find rsyslog main configuration
   ansible.builtin.find:
     paths: /etc
-    pattern: rsyslog.conf
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_main_file_with_directive
+    patterns: rsyslog.conf
+    file_type: any
+  register: rsyslog_omfwd_main
   when:
   - DISA_STIG_RHEL_10_200644 | bool
   - configure_strategy | bool
@@ -17866,10 +17864,299 @@
   - no_reboot_needed
   - rsyslog_omfwd_authmode
 
-- name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: assemble list of files with existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Require regular configuration files
+  ansible.builtin.assert:
+    that:
+    - (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | rejectattr('isreg', 'equalto', true) | list | length ==
+      0
+    fail_msg: Only regular rsyslog configuration files are supported; symlinks and other non-regular entries require explicit
+      site management. No files were changed; preserve or migrate the link targets before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Prepare independent forwarding action updates
+  ansible.builtin.command:
+    argv:
+    - '{{ ansible_facts.python.executable | default(''/usr/bin/python3'') }}'
+    - -c
+    - |
+      """Normalize legacy omfwd spellings and edit one selected property per action."""
+      import json
+      import re
+      import sys
+
+
+      def mask_literals(text):
+          out = list(text)
+          i = 0
+          while i < len(text):
+              if text[i] in "\"'":
+                  quote = text[i]
+                  start = i
+                  i += 1
+                  closed = False
+                  while i < len(text):
+                      if text[i] == "\\":
+                          i += 2
+                      elif text[i] == quote:
+                          i += 1
+                          closed = True
+                          break
+                      else:
+                          i += 1
+                  if not closed:
+                      raise ValueError("Unterminated RainerScript string")
+              elif text[i] == "#":
+                  start = i
+                  end = text.find("\n", i)
+                  i = len(text) if end < 0 else end
+              elif text.startswith("/*", i):
+                  start = i
+                  end = text.find("*/", i + 2)
+                  if end < 0:
+                      raise ValueError("Unterminated RainerScript comment")
+                  i = end + 2
+              else:
+                  i += 1
+                  continue
+              for pos in range(start, min(i, len(text))):
+                  if text[pos] not in "\r\n":
+                      out[pos] = " "
+          return "".join(out)
+
+
+      def parameters(body):
+          masked = mask_literals(body)
+          result = []
+          for match in re.finditer(r"(?i)(?<![\w.$])([a-z_][\w.]*)[ \t\r\n]*=", masked):
+              start = match.end()
+              while start < len(body):
+                  if body[start].isspace():
+                      start += 1
+                  elif body.startswith("/*", start):
+                      close = body.find("*/", start + 2)
+                      if close < 0:
+                          raise ValueError("Unterminated RainerScript comment")
+                      start = close + 2
+                  elif body[start] == "#":
+                      close = body.find("\n", start)
+                      start = len(body) if close < 0 else close + 1
+                  else:
+                      break
+              end = start
+              if start < len(body) and body[start] in "\"'":
+                  quote = body[start]
+                  end += 1
+                  while end < len(body):
+                      if body[end] == "\\":
+                          end += 2
+                      elif body[end] == quote:
+                          end += 1
+                          break
+                      else:
+                          end += 1
+              else:
+                  while end < len(body) and not body[end].isspace() and body[end] not in ",])":
+                      end += 1
+              raw = body[start:end]
+              value = raw[1:-1] if raw[:1] in ("'", '"') else raw
+              result.append({"key": match[1].lower(), "start": match.start(), "end": end,
+                             "key_start": match.start(1), "key_end": match.end(1),
+                             "value_start": start, "raw": raw, "value": value})
+          return result
+
+
+      def transform(text, setting, peer):
+          masked = mask_literals(text)
+          if re.search(r"(?:^|[\s{;}])@@?[^\s;}]+|\b(?:then|else)[ \t]*@@?[^\s;}]+", masked):
+              raise ValueError("Legacy @/@@ forwarding requires explicit migration to a TCP omfwd "
+                               "action with site TLS trust and peer settings; no files were changed")
+          changes = []
+          actions = 0
+          matching_destinations = 0
+          offset = 0
+          for match in re.finditer(r"(?i)(?<![\w.$])action[ \t\r\n]*\(", masked):
+              if match.start() < offset:
+                  continue
+              begin = match.end()
+              depth = 1
+              end = begin
+              while end < len(masked) and depth:
+                  if masked[end] == "(":
+                      depth += 1
+                  elif masked[end] == ")":
+                      depth -= 1
+                  end += 1
+              if depth:
+                  raise ValueError("Unterminated RainerScript action")
+              offset = end
+              body = text[begin:end - 1]
+              attrs = parameters(body)
+              if not any(a["key"] == "type" and a["value"].lower() == "omfwd" for a in attrs):
+                  continue
+              for key in ("type", "protocol", "target"):
+                  if sum(a["key"] == key for a in attrs) > 1:
+                      raise ValueError("Duplicate forwarding " + key + " requires explicit site resolution")
+              actions += 1
+              if any(a["key"] == "target" and a["value"].lower() == peer.lower() for a in attrs):
+                  matching_destinations += 1
+              protocol = next((a["value"].lower() for a in attrs if a["key"] == "protocol"), "udp")
+              if protocol != "tcp":
+                  raise ValueError("omfwd TLS remediation requires an explicitly configured TCP "
+                                   "transport; configure the site destination and trust first")
+              edits = []
+              additions = []
+              groups = [
+                  ("StreamDriver", ("streamdriver", "streamdriver.name"), None),
+                  ("StreamDriverMode", ("streamdrivermode", "streamdriver.mode", "tls"), None),
+                  ("StreamDriverAuthMode", ("streamdriverauthmode", "streamdriver.authmode", "tls.authmode"), None),
+                  ("StreamDriverPermittedPeers", ("streamdriverpermittedpeers",
+                   "streamdriverpermittedpeer", "streamdriver.permittedpeers",
+                   "streamdriver.permittedpeer", "tls.permittedpeer"), None),
+              ]
+              desired = ({"StreamDriverAuthMode": "x509/name", "StreamDriverPermittedPeers": peer}
+                         if setting == "auth" else {"StreamDriverMode": "1"}
+                         if setting == "tls" else {"StreamDriver": "ossl"}
+                         if setting == "driver" else {})
+              for canonical, aliases, _ in groups:
+                  found = [a for a in attrs if a["key"] in aliases]
+                  if any(a["raw"][:1] in ("[", "(", "{") for a in found):
+                      raise ValueError("Unsupported non-scalar forwarding security parameter")
+                  chosen = next((a for a in found if a["key"] == canonical.lower()),
+                                found[0] if found else None)
+                  value = desired.get(canonical)
+                  if value is None and chosen is not None:
+                      value = chosen["value"]
+                      if chosen["key"] == "tls":
+                          if value.lower() not in ("on", "off"):
+                              raise ValueError("Unsupported legacy tls value")
+                          value = "1" if value.lower() == "on" else "0"
+                  if value is None:
+                      continue
+                  # Preserve a correct sole canonical assignment exactly, including spacing.
+                  if (len(found) == 1 and chosen["key"] == canonical.lower()
+                          and chosen["value"] == value):
+                      continue
+                  raw_value = (chosen["raw"] if canonical not in desired and chosen is not None
+                               and chosen["key"] != "tls" else json.dumps(value, ensure_ascii=False))
+                  replacement = canonical + "=" + raw_value
+                  if found:
+                      first = found[0]
+                      edits.append((first["key_start"], first["key_end"], canonical))
+                      edits.append((first["value_start"], first["end"], raw_value))
+                      for redundant in found[1:]:
+                          prefix = body[redundant["start"]:redundant["value_start"]]
+                          comments = re.findall(r"/\*[\s\S]*?\*/|#[^\n]*(?:\n|$)", prefix)
+                          preserved = "\n" + "\n".join(comments) + "\n" if comments else ""
+                          edits.append((redundant["start"], redundant["end"], preserved))
+                  else:
+                      additions.append("  " + replacement + "\n")
+              for start, stop, replacement in sorted(edits, reverse=True):
+                  body = body[:start] + replacement + body[stop:]
+              if additions:
+                  if body and not body.endswith("\n"):
+                      body += "\n"
+                  body += "".join(additions)
+              changes.append((begin, end - 1, body))
+          for begin, end, body in reversed(changes):
+              text = text[:begin] + body + text[end:]
+          return text, actions, matching_destinations
+
+
+      if __name__ == "__main__":
+          from pathlib import Path
+          import stat
+          path, setting, peer = sys.argv[1:]
+          source = Path(path)
+          try:
+              metadata = source.stat()
+              with source.open(encoding="utf-8", newline="") as stream:
+                  original = stream.read()
+              content, actions, matching = transform(original, setting, peer)
+              result = {"content": content, "original": original, "actions": actions, "matching_destinations": matching,
+                        "mode": "%04o" % stat.S_IMODE(metadata.st_mode),
+                        "owner": str(metadata.st_uid), "group": str(metadata.st_gid)}
+          except (OSError, ValueError) as error:
+              result = {"error": str(source) + ": " + str(error), "actions": 0, "matching_destinations": 0}
+          print(json.dumps(result))
+    - '{{ item }}'
+    - auth
+    - '{{ rsyslog_remote_loghost_address | default('''') }}'
+  loop: '{{ (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | map(attribute=''path'') | list }}'
+  register: rsyslog_omfwd_prepared
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Require successful preparation
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='rc') | select('ne', 0) | list | length == 0
+    fail_msg: Forwarding configuration preparation failed; no files were changed.
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Collect configuration prerequisites
   ansible.builtin.set_fact:
-    rsyslog_files: '{{ rsyslog_includes_with_directive.files | map(attribute=''path'') | list + rsyslog_main_file_with_directive.files
-      | map(attribute=''path'') | list }}'
+    rsyslog_omfwd_errors: '{{ rsyslog_omfwd_prepared.results | map(attribute=''stdout'') | map(''from_json'') | selectattr(''error'',
+      ''defined'') | map(attribute=''error'') | list }}'
   when:
   - DISA_STIG_RHEL_10_200644 | bool
   - configure_strategy | bool
@@ -17891,7 +18178,11 @@
   - no_reboot_needed
   - rsyslog_omfwd_authmode
 
-- name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: fix existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Require supported forwarding configuration
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_errors | length == 0
+    fail_msg: '{{ rsyslog_omfwd_errors | join(''; '') }}'
   when:
   - DISA_STIG_RHEL_10_200644 | bool
   - configure_strategy | bool
@@ -17902,32 +18193,92 @@
   - rsyslog_omfwd_authmode | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"rsyslog" in ansible_facts.packages'
-  - rsyslog_includes_with_directive.matched > 0 or rsyslog_main_file_with_directive.matched > 0
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Require configured forwarding prerequisites
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+    - rsyslog_remote_loghost_address | length > 0
+    fail_msg: Configure an explicit TCP omfwd action and site TLS trust before applying this rule. The configured remote host
+      must match a supported destination for the offloading rule. No supported forwarding prerequisite was found; existing
+      configuration has been preserved.
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Apply and validate forwarding updates
   block:
-  - name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: replace wrong authmode value in omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"[\s\S]*)((?:streamdriver\.authmode|tls\.authmode|streamdriverauthmode)\s*=\s*"\S*")([\s\S]*\))$
-      replace: \1streamdriver.authmode="x509/name"\3
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: add authmode if missing from omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"(?:(?!(?:streamdriver\.authmode|tls\.authmode|streamdriverauthmode)\s*=\s*"\S*")[\s\S])*?)(\)\s*)$
-      replace: \1  streamdriver.authmode="x509/name"\n\2
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: replace wrong permittedpeer value in omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"[\s\S]*)((?:streamdriver\.permittedpeer|tls\.permittedpeer|streamdriverpermittedpeer)\s*=\s*"\S*")([\s\S]*\))$
-      replace: \1streamdriver.permittedpeer="{{ rsyslog_remote_loghost_address }}"\3
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Authenticates Remote Logging Server: add permittedpeer if missing from omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"(?:(?!(?:streamdriver\.permittedpeer|tls\.permittedpeer|streamdriverpermittedpeer)\s*=\s*"\S*")[\s\S])*?)(\)\s*)$
-      replace: \1  streamdriver.permittedpeer="{{ rsyslog_remote_loghost_address }}"\n\2
-    loop: '{{ rsyslog_files }}'
+  - name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Apply forwarding configuration
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).content }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    register: rsyslog_omfwd_edits
+    no_log: true
+  - name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Validate complete rsyslog configuration
+    ansible.builtin.command:
+      argv:
+      - /usr/sbin/rsyslogd
+      - -N1
+    changed_when: false
+    when:
+    - not ansible_check_mode
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+  rescue:
+  - name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Restore configuration after validation failure
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).original }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    no_log: true
+    when: not ansible_check_mode
+  - name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Report forwarding validation failure
+    ansible.builtin.fail:
+      msg: Forwarding configuration did not pass native validation. Original files were restored. Check rsyslog syntax, TLS
+        transport packages, and site trust files before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
   tags:
   - CCE-86497-5
   - DISA-STIG-RHEL-10-200644
@@ -17939,13 +18290,38 @@
   - no_reboot_needed
   - rsyslog_omfwd_authmode
 
-- name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: search for omfwd action directive in rsyslog include
-    files'
+- name: Ensure Rsyslog omfwd Action Authenticates Remote Logging Server - Activate validated forwarding configuration
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted
+  when:
+  - DISA_STIG_RHEL_10_200644 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_authmode | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  - rsyslog_omfwd_edits is changed
+  tags:
+  - CCE-86497-5
+  - DISA-STIG-RHEL-10-200644
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_authmode
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Find rsyslog include files
   ansible.builtin.find:
-    paths: /etc/rsyslog.d/
-    pattern: '*.conf'
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_includes_with_directive
+    paths: /etc/rsyslog.d
+    patterns: '*.conf'
+    file_type: any
+  register: rsyslog_omfwd_includes
   when:
   - DISA_STIG_RHEL_10_200646 | bool
   - configure_strategy | bool
@@ -17967,13 +18343,12 @@
   - no_reboot_needed
   - rsyslog_omfwd_streamdriver
 
-- name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: search for omfwd action directive in rsyslog main
-    config file'
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Find rsyslog main configuration
   ansible.builtin.find:
     paths: /etc
-    pattern: rsyslog.conf
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_main_file_with_directive
+    patterns: rsyslog.conf
+    file_type: any
+  register: rsyslog_omfwd_main
   when:
   - DISA_STIG_RHEL_10_200646 | bool
   - configure_strategy | bool
@@ -17995,10 +18370,299 @@
   - no_reboot_needed
   - rsyslog_omfwd_streamdriver
 
-- name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: assemble list of files with existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Require regular configuration files
+  ansible.builtin.assert:
+    that:
+    - (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | rejectattr('isreg', 'equalto', true) | list | length ==
+      0
+    fail_msg: Only regular rsyslog configuration files are supported; symlinks and other non-regular entries require explicit
+      site management. No files were changed; preserve or migrate the link targets before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Prepare independent forwarding action updates
+  ansible.builtin.command:
+    argv:
+    - '{{ ansible_facts.python.executable | default(''/usr/bin/python3'') }}'
+    - -c
+    - |
+      """Normalize legacy omfwd spellings and edit one selected property per action."""
+      import json
+      import re
+      import sys
+
+
+      def mask_literals(text):
+          out = list(text)
+          i = 0
+          while i < len(text):
+              if text[i] in "\"'":
+                  quote = text[i]
+                  start = i
+                  i += 1
+                  closed = False
+                  while i < len(text):
+                      if text[i] == "\\":
+                          i += 2
+                      elif text[i] == quote:
+                          i += 1
+                          closed = True
+                          break
+                      else:
+                          i += 1
+                  if not closed:
+                      raise ValueError("Unterminated RainerScript string")
+              elif text[i] == "#":
+                  start = i
+                  end = text.find("\n", i)
+                  i = len(text) if end < 0 else end
+              elif text.startswith("/*", i):
+                  start = i
+                  end = text.find("*/", i + 2)
+                  if end < 0:
+                      raise ValueError("Unterminated RainerScript comment")
+                  i = end + 2
+              else:
+                  i += 1
+                  continue
+              for pos in range(start, min(i, len(text))):
+                  if text[pos] not in "\r\n":
+                      out[pos] = " "
+          return "".join(out)
+
+
+      def parameters(body):
+          masked = mask_literals(body)
+          result = []
+          for match in re.finditer(r"(?i)(?<![\w.$])([a-z_][\w.]*)[ \t\r\n]*=", masked):
+              start = match.end()
+              while start < len(body):
+                  if body[start].isspace():
+                      start += 1
+                  elif body.startswith("/*", start):
+                      close = body.find("*/", start + 2)
+                      if close < 0:
+                          raise ValueError("Unterminated RainerScript comment")
+                      start = close + 2
+                  elif body[start] == "#":
+                      close = body.find("\n", start)
+                      start = len(body) if close < 0 else close + 1
+                  else:
+                      break
+              end = start
+              if start < len(body) and body[start] in "\"'":
+                  quote = body[start]
+                  end += 1
+                  while end < len(body):
+                      if body[end] == "\\":
+                          end += 2
+                      elif body[end] == quote:
+                          end += 1
+                          break
+                      else:
+                          end += 1
+              else:
+                  while end < len(body) and not body[end].isspace() and body[end] not in ",])":
+                      end += 1
+              raw = body[start:end]
+              value = raw[1:-1] if raw[:1] in ("'", '"') else raw
+              result.append({"key": match[1].lower(), "start": match.start(), "end": end,
+                             "key_start": match.start(1), "key_end": match.end(1),
+                             "value_start": start, "raw": raw, "value": value})
+          return result
+
+
+      def transform(text, setting, peer):
+          masked = mask_literals(text)
+          if re.search(r"(?:^|[\s{;}])@@?[^\s;}]+|\b(?:then|else)[ \t]*@@?[^\s;}]+", masked):
+              raise ValueError("Legacy @/@@ forwarding requires explicit migration to a TCP omfwd "
+                               "action with site TLS trust and peer settings; no files were changed")
+          changes = []
+          actions = 0
+          matching_destinations = 0
+          offset = 0
+          for match in re.finditer(r"(?i)(?<![\w.$])action[ \t\r\n]*\(", masked):
+              if match.start() < offset:
+                  continue
+              begin = match.end()
+              depth = 1
+              end = begin
+              while end < len(masked) and depth:
+                  if masked[end] == "(":
+                      depth += 1
+                  elif masked[end] == ")":
+                      depth -= 1
+                  end += 1
+              if depth:
+                  raise ValueError("Unterminated RainerScript action")
+              offset = end
+              body = text[begin:end - 1]
+              attrs = parameters(body)
+              if not any(a["key"] == "type" and a["value"].lower() == "omfwd" for a in attrs):
+                  continue
+              for key in ("type", "protocol", "target"):
+                  if sum(a["key"] == key for a in attrs) > 1:
+                      raise ValueError("Duplicate forwarding " + key + " requires explicit site resolution")
+              actions += 1
+              if any(a["key"] == "target" and a["value"].lower() == peer.lower() for a in attrs):
+                  matching_destinations += 1
+              protocol = next((a["value"].lower() for a in attrs if a["key"] == "protocol"), "udp")
+              if protocol != "tcp":
+                  raise ValueError("omfwd TLS remediation requires an explicitly configured TCP "
+                                   "transport; configure the site destination and trust first")
+              edits = []
+              additions = []
+              groups = [
+                  ("StreamDriver", ("streamdriver", "streamdriver.name"), None),
+                  ("StreamDriverMode", ("streamdrivermode", "streamdriver.mode", "tls"), None),
+                  ("StreamDriverAuthMode", ("streamdriverauthmode", "streamdriver.authmode", "tls.authmode"), None),
+                  ("StreamDriverPermittedPeers", ("streamdriverpermittedpeers",
+                   "streamdriverpermittedpeer", "streamdriver.permittedpeers",
+                   "streamdriver.permittedpeer", "tls.permittedpeer"), None),
+              ]
+              desired = ({"StreamDriverAuthMode": "x509/name", "StreamDriverPermittedPeers": peer}
+                         if setting == "auth" else {"StreamDriverMode": "1"}
+                         if setting == "tls" else {"StreamDriver": "ossl"}
+                         if setting == "driver" else {})
+              for canonical, aliases, _ in groups:
+                  found = [a for a in attrs if a["key"] in aliases]
+                  if any(a["raw"][:1] in ("[", "(", "{") for a in found):
+                      raise ValueError("Unsupported non-scalar forwarding security parameter")
+                  chosen = next((a for a in found if a["key"] == canonical.lower()),
+                                found[0] if found else None)
+                  value = desired.get(canonical)
+                  if value is None and chosen is not None:
+                      value = chosen["value"]
+                      if chosen["key"] == "tls":
+                          if value.lower() not in ("on", "off"):
+                              raise ValueError("Unsupported legacy tls value")
+                          value = "1" if value.lower() == "on" else "0"
+                  if value is None:
+                      continue
+                  # Preserve a correct sole canonical assignment exactly, including spacing.
+                  if (len(found) == 1 and chosen["key"] == canonical.lower()
+                          and chosen["value"] == value):
+                      continue
+                  raw_value = (chosen["raw"] if canonical not in desired and chosen is not None
+                               and chosen["key"] != "tls" else json.dumps(value, ensure_ascii=False))
+                  replacement = canonical + "=" + raw_value
+                  if found:
+                      first = found[0]
+                      edits.append((first["key_start"], first["key_end"], canonical))
+                      edits.append((first["value_start"], first["end"], raw_value))
+                      for redundant in found[1:]:
+                          prefix = body[redundant["start"]:redundant["value_start"]]
+                          comments = re.findall(r"/\*[\s\S]*?\*/|#[^\n]*(?:\n|$)", prefix)
+                          preserved = "\n" + "\n".join(comments) + "\n" if comments else ""
+                          edits.append((redundant["start"], redundant["end"], preserved))
+                  else:
+                      additions.append("  " + replacement + "\n")
+              for start, stop, replacement in sorted(edits, reverse=True):
+                  body = body[:start] + replacement + body[stop:]
+              if additions:
+                  if body and not body.endswith("\n"):
+                      body += "\n"
+                  body += "".join(additions)
+              changes.append((begin, end - 1, body))
+          for begin, end, body in reversed(changes):
+              text = text[:begin] + body + text[end:]
+          return text, actions, matching_destinations
+
+
+      if __name__ == "__main__":
+          from pathlib import Path
+          import stat
+          path, setting, peer = sys.argv[1:]
+          source = Path(path)
+          try:
+              metadata = source.stat()
+              with source.open(encoding="utf-8", newline="") as stream:
+                  original = stream.read()
+              content, actions, matching = transform(original, setting, peer)
+              result = {"content": content, "original": original, "actions": actions, "matching_destinations": matching,
+                        "mode": "%04o" % stat.S_IMODE(metadata.st_mode),
+                        "owner": str(metadata.st_uid), "group": str(metadata.st_gid)}
+          except (OSError, ValueError) as error:
+              result = {"error": str(source) + ": " + str(error), "actions": 0, "matching_destinations": 0}
+          print(json.dumps(result))
+    - '{{ item }}'
+    - driver
+    - '{{ rsyslog_remote_loghost_address | default('''') }}'
+  loop: '{{ (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | map(attribute=''path'') | list }}'
+  register: rsyslog_omfwd_prepared
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Require successful preparation
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='rc') | select('ne', 0) | list | length == 0
+    fail_msg: Forwarding configuration preparation failed; no files were changed.
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Collect configuration prerequisites
   ansible.builtin.set_fact:
-    rsyslog_files: '{{ rsyslog_includes_with_directive.files | map(attribute=''path'') | list + rsyslog_main_file_with_directive.files
-      | map(attribute=''path'') | list }}'
+    rsyslog_omfwd_errors: '{{ rsyslog_omfwd_prepared.results | map(attribute=''stdout'') | map(''from_json'') | selectattr(''error'',
+      ''defined'') | map(attribute=''error'') | list }}'
   when:
   - DISA_STIG_RHEL_10_200646 | bool
   - configure_strategy | bool
@@ -18020,7 +18684,11 @@
   - no_reboot_needed
   - rsyslog_omfwd_streamdriver
 
-- name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: fix existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Require supported forwarding configuration
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_errors | length == 0
+    fail_msg: '{{ rsyslog_omfwd_errors | join(''; '') }}'
   when:
   - DISA_STIG_RHEL_10_200646 | bool
   - configure_strategy | bool
@@ -18031,20 +18699,91 @@
   - rsyslog_omfwd_streamdriver | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"rsyslog" in ansible_facts.packages'
-  - rsyslog_includes_with_directive.matched > 0 or rsyslog_main_file_with_directive.matched > 0
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Require configured forwarding prerequisites
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+    fail_msg: Configure an explicit TCP omfwd action and site TLS trust before applying this rule. The configured remote host
+      must match a supported destination for the offloading rule. No supported forwarding prerequisite was found; existing
+      configuration has been preserved.
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Apply and validate forwarding updates
   block:
-  - name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: replace wrong StreamDriver value in omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"[\s\S]*)(streamdriver\s*=\s*"\S*")([\s\S]*\))$
-      replace: \1streamdriver="ossl"\3
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver: add StreamDriver if missing from omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"(?:(?!streamdriver\s*=\s*"\S*")[\s\S])*?)(\)\s*)$
-      replace: \1  streamdriver="ossl"\n\2
-    loop: '{{ rsyslog_files }}'
+  - name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Apply forwarding configuration
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).content }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    register: rsyslog_omfwd_edits
+    no_log: true
+  - name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Validate complete rsyslog configuration
+    ansible.builtin.command:
+      argv:
+      - /usr/sbin/rsyslogd
+      - -N1
+    changed_when: false
+    when:
+    - not ansible_check_mode
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+  rescue:
+  - name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Restore configuration after validation failure
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).original }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    no_log: true
+    when: not ansible_check_mode
+  - name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Report forwarding validation failure
+    ansible.builtin.fail:
+      msg: Forwarding configuration did not pass native validation. Original files were restored. Check rsyslog syntax, TLS
+        transport packages, and site trust files before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
   tags:
   - CCE-86692-1
   - DISA-STIG-RHEL-10-200646
@@ -18056,12 +18795,38 @@
   - no_reboot_needed
   - rsyslog_omfwd_streamdriver
 
-- name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: search for omfwd action directive in rsyslog include files'
+- name: Ensure Rsyslog omfwd Action Defines Explicit TLS Stream Driver - Activate validated forwarding configuration
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted
+  when:
+  - DISA_STIG_RHEL_10_200646 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_streamdriver | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  - rsyslog_omfwd_edits is changed
+  tags:
+  - CCE-86692-1
+  - DISA-STIG-RHEL-10-200646
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_streamdriver
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Find rsyslog include files
   ansible.builtin.find:
-    paths: /etc/rsyslog.d/
-    pattern: '*.conf'
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_includes_with_directive
+    paths: /etc/rsyslog.d
+    patterns: '*.conf'
+    file_type: any
+  register: rsyslog_omfwd_includes
   when:
   - DISA_STIG_RHEL_10_200645 | bool
   - configure_strategy | bool
@@ -18083,12 +18848,12 @@
   - no_reboot_needed
   - rsyslog_omfwd_tls
 
-- name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: search for omfwd action directive in rsyslog main config file'
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Find rsyslog main configuration
   ansible.builtin.find:
     paths: /etc
-    pattern: rsyslog.conf
-    contains: ^\s*action\s*\(\s*type\s*=\s*"omfwd".*
-  register: rsyslog_main_file_with_directive
+    patterns: rsyslog.conf
+    file_type: any
+  register: rsyslog_omfwd_main
   when:
   - DISA_STIG_RHEL_10_200645 | bool
   - configure_strategy | bool
@@ -18110,10 +18875,299 @@
   - no_reboot_needed
   - rsyslog_omfwd_tls
 
-- name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: assemble list of files with existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Require regular configuration files
+  ansible.builtin.assert:
+    that:
+    - (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | rejectattr('isreg', 'equalto', true) | list | length ==
+      0
+    fail_msg: Only regular rsyslog configuration files are supported; symlinks and other non-regular entries require explicit
+      site management. No files were changed; preserve or migrate the link targets before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Prepare independent forwarding action updates
+  ansible.builtin.command:
+    argv:
+    - '{{ ansible_facts.python.executable | default(''/usr/bin/python3'') }}'
+    - -c
+    - |
+      """Normalize legacy omfwd spellings and edit one selected property per action."""
+      import json
+      import re
+      import sys
+
+
+      def mask_literals(text):
+          out = list(text)
+          i = 0
+          while i < len(text):
+              if text[i] in "\"'":
+                  quote = text[i]
+                  start = i
+                  i += 1
+                  closed = False
+                  while i < len(text):
+                      if text[i] == "\\":
+                          i += 2
+                      elif text[i] == quote:
+                          i += 1
+                          closed = True
+                          break
+                      else:
+                          i += 1
+                  if not closed:
+                      raise ValueError("Unterminated RainerScript string")
+              elif text[i] == "#":
+                  start = i
+                  end = text.find("\n", i)
+                  i = len(text) if end < 0 else end
+              elif text.startswith("/*", i):
+                  start = i
+                  end = text.find("*/", i + 2)
+                  if end < 0:
+                      raise ValueError("Unterminated RainerScript comment")
+                  i = end + 2
+              else:
+                  i += 1
+                  continue
+              for pos in range(start, min(i, len(text))):
+                  if text[pos] not in "\r\n":
+                      out[pos] = " "
+          return "".join(out)
+
+
+      def parameters(body):
+          masked = mask_literals(body)
+          result = []
+          for match in re.finditer(r"(?i)(?<![\w.$])([a-z_][\w.]*)[ \t\r\n]*=", masked):
+              start = match.end()
+              while start < len(body):
+                  if body[start].isspace():
+                      start += 1
+                  elif body.startswith("/*", start):
+                      close = body.find("*/", start + 2)
+                      if close < 0:
+                          raise ValueError("Unterminated RainerScript comment")
+                      start = close + 2
+                  elif body[start] == "#":
+                      close = body.find("\n", start)
+                      start = len(body) if close < 0 else close + 1
+                  else:
+                      break
+              end = start
+              if start < len(body) and body[start] in "\"'":
+                  quote = body[start]
+                  end += 1
+                  while end < len(body):
+                      if body[end] == "\\":
+                          end += 2
+                      elif body[end] == quote:
+                          end += 1
+                          break
+                      else:
+                          end += 1
+              else:
+                  while end < len(body) and not body[end].isspace() and body[end] not in ",])":
+                      end += 1
+              raw = body[start:end]
+              value = raw[1:-1] if raw[:1] in ("'", '"') else raw
+              result.append({"key": match[1].lower(), "start": match.start(), "end": end,
+                             "key_start": match.start(1), "key_end": match.end(1),
+                             "value_start": start, "raw": raw, "value": value})
+          return result
+
+
+      def transform(text, setting, peer):
+          masked = mask_literals(text)
+          if re.search(r"(?:^|[\s{;}])@@?[^\s;}]+|\b(?:then|else)[ \t]*@@?[^\s;}]+", masked):
+              raise ValueError("Legacy @/@@ forwarding requires explicit migration to a TCP omfwd "
+                               "action with site TLS trust and peer settings; no files were changed")
+          changes = []
+          actions = 0
+          matching_destinations = 0
+          offset = 0
+          for match in re.finditer(r"(?i)(?<![\w.$])action[ \t\r\n]*\(", masked):
+              if match.start() < offset:
+                  continue
+              begin = match.end()
+              depth = 1
+              end = begin
+              while end < len(masked) and depth:
+                  if masked[end] == "(":
+                      depth += 1
+                  elif masked[end] == ")":
+                      depth -= 1
+                  end += 1
+              if depth:
+                  raise ValueError("Unterminated RainerScript action")
+              offset = end
+              body = text[begin:end - 1]
+              attrs = parameters(body)
+              if not any(a["key"] == "type" and a["value"].lower() == "omfwd" for a in attrs):
+                  continue
+              for key in ("type", "protocol", "target"):
+                  if sum(a["key"] == key for a in attrs) > 1:
+                      raise ValueError("Duplicate forwarding " + key + " requires explicit site resolution")
+              actions += 1
+              if any(a["key"] == "target" and a["value"].lower() == peer.lower() for a in attrs):
+                  matching_destinations += 1
+              protocol = next((a["value"].lower() for a in attrs if a["key"] == "protocol"), "udp")
+              if protocol != "tcp":
+                  raise ValueError("omfwd TLS remediation requires an explicitly configured TCP "
+                                   "transport; configure the site destination and trust first")
+              edits = []
+              additions = []
+              groups = [
+                  ("StreamDriver", ("streamdriver", "streamdriver.name"), None),
+                  ("StreamDriverMode", ("streamdrivermode", "streamdriver.mode", "tls"), None),
+                  ("StreamDriverAuthMode", ("streamdriverauthmode", "streamdriver.authmode", "tls.authmode"), None),
+                  ("StreamDriverPermittedPeers", ("streamdriverpermittedpeers",
+                   "streamdriverpermittedpeer", "streamdriver.permittedpeers",
+                   "streamdriver.permittedpeer", "tls.permittedpeer"), None),
+              ]
+              desired = ({"StreamDriverAuthMode": "x509/name", "StreamDriverPermittedPeers": peer}
+                         if setting == "auth" else {"StreamDriverMode": "1"}
+                         if setting == "tls" else {"StreamDriver": "ossl"}
+                         if setting == "driver" else {})
+              for canonical, aliases, _ in groups:
+                  found = [a for a in attrs if a["key"] in aliases]
+                  if any(a["raw"][:1] in ("[", "(", "{") for a in found):
+                      raise ValueError("Unsupported non-scalar forwarding security parameter")
+                  chosen = next((a for a in found if a["key"] == canonical.lower()),
+                                found[0] if found else None)
+                  value = desired.get(canonical)
+                  if value is None and chosen is not None:
+                      value = chosen["value"]
+                      if chosen["key"] == "tls":
+                          if value.lower() not in ("on", "off"):
+                              raise ValueError("Unsupported legacy tls value")
+                          value = "1" if value.lower() == "on" else "0"
+                  if value is None:
+                      continue
+                  # Preserve a correct sole canonical assignment exactly, including spacing.
+                  if (len(found) == 1 and chosen["key"] == canonical.lower()
+                          and chosen["value"] == value):
+                      continue
+                  raw_value = (chosen["raw"] if canonical not in desired and chosen is not None
+                               and chosen["key"] != "tls" else json.dumps(value, ensure_ascii=False))
+                  replacement = canonical + "=" + raw_value
+                  if found:
+                      first = found[0]
+                      edits.append((first["key_start"], first["key_end"], canonical))
+                      edits.append((first["value_start"], first["end"], raw_value))
+                      for redundant in found[1:]:
+                          prefix = body[redundant["start"]:redundant["value_start"]]
+                          comments = re.findall(r"/\*[\s\S]*?\*/|#[^\n]*(?:\n|$)", prefix)
+                          preserved = "\n" + "\n".join(comments) + "\n" if comments else ""
+                          edits.append((redundant["start"], redundant["end"], preserved))
+                  else:
+                      additions.append("  " + replacement + "\n")
+              for start, stop, replacement in sorted(edits, reverse=True):
+                  body = body[:start] + replacement + body[stop:]
+              if additions:
+                  if body and not body.endswith("\n"):
+                      body += "\n"
+                  body += "".join(additions)
+              changes.append((begin, end - 1, body))
+          for begin, end, body in reversed(changes):
+              text = text[:begin] + body + text[end:]
+          return text, actions, matching_destinations
+
+
+      if __name__ == "__main__":
+          from pathlib import Path
+          import stat
+          path, setting, peer = sys.argv[1:]
+          source = Path(path)
+          try:
+              metadata = source.stat()
+              with source.open(encoding="utf-8", newline="") as stream:
+                  original = stream.read()
+              content, actions, matching = transform(original, setting, peer)
+              result = {"content": content, "original": original, "actions": actions, "matching_destinations": matching,
+                        "mode": "%04o" % stat.S_IMODE(metadata.st_mode),
+                        "owner": str(metadata.st_uid), "group": str(metadata.st_gid)}
+          except (OSError, ValueError) as error:
+              result = {"error": str(source) + ": " + str(error), "actions": 0, "matching_destinations": 0}
+          print(json.dumps(result))
+    - '{{ item }}'
+    - tls
+    - '{{ rsyslog_remote_loghost_address | default('''') }}'
+  loop: '{{ (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | map(attribute=''path'') | list }}'
+  register: rsyslog_omfwd_prepared
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Require successful preparation
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='rc') | select('ne', 0) | list | length == 0
+    fail_msg: Forwarding configuration preparation failed; no files were changed.
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Collect configuration prerequisites
   ansible.builtin.set_fact:
-    rsyslog_files: '{{ rsyslog_includes_with_directive.files | map(attribute=''path'') | list + rsyslog_main_file_with_directive.files
-      | map(attribute=''path'') | list }}'
+    rsyslog_omfwd_errors: '{{ rsyslog_omfwd_prepared.results | map(attribute=''stdout'') | map(''from_json'') | selectattr(''error'',
+      ''defined'') | map(attribute=''error'') | list }}'
   when:
   - DISA_STIG_RHEL_10_200645 | bool
   - configure_strategy | bool
@@ -18135,7 +19189,11 @@
   - no_reboot_needed
   - rsyslog_omfwd_tls
 
-- name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: fix existing omfwd directives'
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Require supported forwarding configuration
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_errors | length == 0
+    fail_msg: '{{ rsyslog_omfwd_errors | join(''; '') }}'
   when:
   - DISA_STIG_RHEL_10_200645 | bool
   - configure_strategy | bool
@@ -18146,27 +19204,117 @@
   - rsyslog_omfwd_tls | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"rsyslog" in ansible_facts.packages'
-  - rsyslog_includes_with_directive.matched > 0 or rsyslog_main_file_with_directive.matched > 0
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Require configured forwarding prerequisites
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+    fail_msg: Configure an explicit TCP omfwd action and site TLS trust before applying this rule. The configured remote host
+      must match a supported destination for the offloading rule. No supported forwarding prerequisite was found; existing
+      configuration has been preserved.
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Apply and validate forwarding updates
   block:
-  - name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: replace wrong tls value in omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"[\s\S]*)(tls\s*=\s*"\S*")([\s\S]*\))$
-      replace: \1tls="on"\3
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: add tls if missing from omfwd action'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"(?:(?!tls\s*=\s*"\S*")[\s\S])*?)(\)\s*)$
-      replace: \1  tls="on"\n\2
-    loop: '{{ rsyslog_files }}'
-  - name: 'Ensure Rsyslog omfwd Action Enables TLS Encryption: remove StreamDriverMode=0 from omfwd action to prevent conflict
-      with tls=on'
-    ansible.builtin.replace:
-      path: '{{ item }}'
-      regexp: (?i)^(\s*action\s*\(\s*type\s*=\s*"omfwd"[\s\S]*?)\s*StreamDriverMode\s*=\s*"0"([\s\S]*\))$
-      replace: \1\2
-    loop: '{{ rsyslog_files }}'
+  - name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Apply forwarding configuration
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).content }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    register: rsyslog_omfwd_edits
+    no_log: true
+  - name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Validate complete rsyslog configuration
+    ansible.builtin.command:
+      argv:
+      - /usr/sbin/rsyslogd
+      - -N1
+    changed_when: false
+    when:
+    - not ansible_check_mode
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+  rescue:
+  - name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Restore configuration after validation failure
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).original }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    no_log: true
+    when: not ansible_check_mode
+  - name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Report forwarding validation failure
+    ansible.builtin.fail:
+      msg: Forwarding configuration did not pass native validation. Original files were restored. Check rsyslog syntax, TLS
+        transport packages, and site trust files before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  tags:
+  - CCE-86781-2
+  - DISA-STIG-RHEL-10-200645
+  - NIST-800-53-AU-4(1)
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - rsyslog_omfwd_tls
+
+- name: Ensure Rsyslog omfwd Action Enables TLS Encryption - Activate validated forwarding configuration
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted
+  when:
+  - DISA_STIG_RHEL_10_200645 | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - rsyslog_omfwd_tls | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"rsyslog" in ansible_facts.packages'
+  - rsyslog_omfwd_edits is changed
   tags:
   - CCE-86781-2
   - DISA-STIG-RHEL-10-200645
@@ -18667,13 +19815,12 @@
   - no_reboot_needed
   - rsyslog_nolisten
 
-- name: Set rsyslog remote loghost
-  ansible.builtin.lineinfile:
-    dest: /etc/rsyslog.conf
-    regexp: ^\*\.\*
-    line: '*.* @@{{ rsyslog_remote_loghost_address }}'
-    create: true
-    mode: 420
+- name: Set rsyslog remote loghost - Find rsyslog include files
+  ansible.builtin.find:
+    paths: /etc/rsyslog.d
+    patterns: '*.conf'
+    file_type: any
+  register: rsyslog_omfwd_includes
   when:
   - DISA_STIG_RHEL_10_200642 | bool
   - low_complexity | bool
@@ -18683,6 +19830,496 @@
   - restrict_strategy | bool
   - rsyslog_remote_loghost | bool
   - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Find rsyslog main configuration
+  ansible.builtin.find:
+    paths: /etc
+    patterns: rsyslog.conf
+    file_type: any
+  register: rsyslog_omfwd_main
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Require regular configuration files
+  ansible.builtin.assert:
+    that:
+    - (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | rejectattr('isreg', 'equalto', true) | list | length ==
+      0
+    fail_msg: Only regular rsyslog configuration files are supported; symlinks and other non-regular entries require explicit
+      site management. No files were changed; preserve or migrate the link targets before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Prepare independent forwarding action updates
+  ansible.builtin.command:
+    argv:
+    - '{{ ansible_facts.python.executable | default(''/usr/bin/python3'') }}'
+    - -c
+    - |
+      """Normalize legacy omfwd spellings and edit one selected property per action."""
+      import json
+      import re
+      import sys
+
+
+      def mask_literals(text):
+          out = list(text)
+          i = 0
+          while i < len(text):
+              if text[i] in "\"'":
+                  quote = text[i]
+                  start = i
+                  i += 1
+                  closed = False
+                  while i < len(text):
+                      if text[i] == "\\":
+                          i += 2
+                      elif text[i] == quote:
+                          i += 1
+                          closed = True
+                          break
+                      else:
+                          i += 1
+                  if not closed:
+                      raise ValueError("Unterminated RainerScript string")
+              elif text[i] == "#":
+                  start = i
+                  end = text.find("\n", i)
+                  i = len(text) if end < 0 else end
+              elif text.startswith("/*", i):
+                  start = i
+                  end = text.find("*/", i + 2)
+                  if end < 0:
+                      raise ValueError("Unterminated RainerScript comment")
+                  i = end + 2
+              else:
+                  i += 1
+                  continue
+              for pos in range(start, min(i, len(text))):
+                  if text[pos] not in "\r\n":
+                      out[pos] = " "
+          return "".join(out)
+
+
+      def parameters(body):
+          masked = mask_literals(body)
+          result = []
+          for match in re.finditer(r"(?i)(?<![\w.$])([a-z_][\w.]*)[ \t\r\n]*=", masked):
+              start = match.end()
+              while start < len(body):
+                  if body[start].isspace():
+                      start += 1
+                  elif body.startswith("/*", start):
+                      close = body.find("*/", start + 2)
+                      if close < 0:
+                          raise ValueError("Unterminated RainerScript comment")
+                      start = close + 2
+                  elif body[start] == "#":
+                      close = body.find("\n", start)
+                      start = len(body) if close < 0 else close + 1
+                  else:
+                      break
+              end = start
+              if start < len(body) and body[start] in "\"'":
+                  quote = body[start]
+                  end += 1
+                  while end < len(body):
+                      if body[end] == "\\":
+                          end += 2
+                      elif body[end] == quote:
+                          end += 1
+                          break
+                      else:
+                          end += 1
+              else:
+                  while end < len(body) and not body[end].isspace() and body[end] not in ",])":
+                      end += 1
+              raw = body[start:end]
+              value = raw[1:-1] if raw[:1] in ("'", '"') else raw
+              result.append({"key": match[1].lower(), "start": match.start(), "end": end,
+                             "key_start": match.start(1), "key_end": match.end(1),
+                             "value_start": start, "raw": raw, "value": value})
+          return result
+
+
+      def transform(text, setting, peer):
+          masked = mask_literals(text)
+          if re.search(r"(?:^|[\s{;}])@@?[^\s;}]+|\b(?:then|else)[ \t]*@@?[^\s;}]+", masked):
+              raise ValueError("Legacy @/@@ forwarding requires explicit migration to a TCP omfwd "
+                               "action with site TLS trust and peer settings; no files were changed")
+          changes = []
+          actions = 0
+          matching_destinations = 0
+          offset = 0
+          for match in re.finditer(r"(?i)(?<![\w.$])action[ \t\r\n]*\(", masked):
+              if match.start() < offset:
+                  continue
+              begin = match.end()
+              depth = 1
+              end = begin
+              while end < len(masked) and depth:
+                  if masked[end] == "(":
+                      depth += 1
+                  elif masked[end] == ")":
+                      depth -= 1
+                  end += 1
+              if depth:
+                  raise ValueError("Unterminated RainerScript action")
+              offset = end
+              body = text[begin:end - 1]
+              attrs = parameters(body)
+              if not any(a["key"] == "type" and a["value"].lower() == "omfwd" for a in attrs):
+                  continue
+              for key in ("type", "protocol", "target"):
+                  if sum(a["key"] == key for a in attrs) > 1:
+                      raise ValueError("Duplicate forwarding " + key + " requires explicit site resolution")
+              actions += 1
+              if any(a["key"] == "target" and a["value"].lower() == peer.lower() for a in attrs):
+                  matching_destinations += 1
+              protocol = next((a["value"].lower() for a in attrs if a["key"] == "protocol"), "udp")
+              if protocol != "tcp":
+                  raise ValueError("omfwd TLS remediation requires an explicitly configured TCP "
+                                   "transport; configure the site destination and trust first")
+              edits = []
+              additions = []
+              groups = [
+                  ("StreamDriver", ("streamdriver", "streamdriver.name"), None),
+                  ("StreamDriverMode", ("streamdrivermode", "streamdriver.mode", "tls"), None),
+                  ("StreamDriverAuthMode", ("streamdriverauthmode", "streamdriver.authmode", "tls.authmode"), None),
+                  ("StreamDriverPermittedPeers", ("streamdriverpermittedpeers",
+                   "streamdriverpermittedpeer", "streamdriver.permittedpeers",
+                   "streamdriver.permittedpeer", "tls.permittedpeer"), None),
+              ]
+              desired = ({"StreamDriverAuthMode": "x509/name", "StreamDriverPermittedPeers": peer}
+                         if setting == "auth" else {"StreamDriverMode": "1"}
+                         if setting == "tls" else {"StreamDriver": "ossl"}
+                         if setting == "driver" else {})
+              for canonical, aliases, _ in groups:
+                  found = [a for a in attrs if a["key"] in aliases]
+                  if any(a["raw"][:1] in ("[", "(", "{") for a in found):
+                      raise ValueError("Unsupported non-scalar forwarding security parameter")
+                  chosen = next((a for a in found if a["key"] == canonical.lower()),
+                                found[0] if found else None)
+                  value = desired.get(canonical)
+                  if value is None and chosen is not None:
+                      value = chosen["value"]
+                      if chosen["key"] == "tls":
+                          if value.lower() not in ("on", "off"):
+                              raise ValueError("Unsupported legacy tls value")
+                          value = "1" if value.lower() == "on" else "0"
+                  if value is None:
+                      continue
+                  # Preserve a correct sole canonical assignment exactly, including spacing.
+                  if (len(found) == 1 and chosen["key"] == canonical.lower()
+                          and chosen["value"] == value):
+                      continue
+                  raw_value = (chosen["raw"] if canonical not in desired and chosen is not None
+                               and chosen["key"] != "tls" else json.dumps(value, ensure_ascii=False))
+                  replacement = canonical + "=" + raw_value
+                  if found:
+                      first = found[0]
+                      edits.append((first["key_start"], first["key_end"], canonical))
+                      edits.append((first["value_start"], first["end"], raw_value))
+                      for redundant in found[1:]:
+                          prefix = body[redundant["start"]:redundant["value_start"]]
+                          comments = re.findall(r"/\*[\s\S]*?\*/|#[^\n]*(?:\n|$)", prefix)
+                          preserved = "\n" + "\n".join(comments) + "\n" if comments else ""
+                          edits.append((redundant["start"], redundant["end"], preserved))
+                  else:
+                      additions.append("  " + replacement + "\n")
+              for start, stop, replacement in sorted(edits, reverse=True):
+                  body = body[:start] + replacement + body[stop:]
+              if additions:
+                  if body and not body.endswith("\n"):
+                      body += "\n"
+                  body += "".join(additions)
+              changes.append((begin, end - 1, body))
+          for begin, end, body in reversed(changes):
+              text = text[:begin] + body + text[end:]
+          return text, actions, matching_destinations
+
+
+      if __name__ == "__main__":
+          from pathlib import Path
+          import stat
+          path, setting, peer = sys.argv[1:]
+          source = Path(path)
+          try:
+              metadata = source.stat()
+              with source.open(encoding="utf-8", newline="") as stream:
+                  original = stream.read()
+              content, actions, matching = transform(original, setting, peer)
+              result = {"content": content, "original": original, "actions": actions, "matching_destinations": matching,
+                        "mode": "%04o" % stat.S_IMODE(metadata.st_mode),
+                        "owner": str(metadata.st_uid), "group": str(metadata.st_gid)}
+          except (OSError, ValueError) as error:
+              result = {"error": str(source) + ": " + str(error), "actions": 0, "matching_destinations": 0}
+          print(json.dumps(result))
+    - '{{ item }}'
+    - offload
+    - '{{ rsyslog_remote_loghost_address | default('''') }}'
+  loop: '{{ (rsyslog_omfwd_main.files + rsyslog_omfwd_includes.files) | map(attribute=''path'') | list }}'
+  register: rsyslog_omfwd_prepared
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Require successful preparation
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='rc') | select('ne', 0) | list | length == 0
+    fail_msg: Forwarding configuration preparation failed; no files were changed.
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Collect configuration prerequisites
+  ansible.builtin.set_fact:
+    rsyslog_omfwd_errors: '{{ rsyslog_omfwd_prepared.results | map(attribute=''stdout'') | map(''from_json'') | selectattr(''error'',
+      ''defined'') | map(attribute=''error'') | list }}'
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Require supported forwarding configuration
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_errors | length == 0
+    fail_msg: '{{ rsyslog_omfwd_errors | join(''; '') }}'
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Require configured forwarding prerequisites
+  ansible.builtin.assert:
+    that:
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+    - rsyslog_remote_loghost_address | length > 0
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='matching_destinations')
+      | sum > 0
+    fail_msg: Configure an explicit TCP omfwd action and site TLS trust before applying this rule. The configured remote host
+      must match a supported destination for the offloading rule. No supported forwarding prerequisite was found; existing
+      configuration has been preserved.
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Apply and validate forwarding updates
+  block:
+  - name: Set rsyslog remote loghost - Apply forwarding configuration
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).content }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    register: rsyslog_omfwd_edits
+    no_log: true
+  - name: Set rsyslog remote loghost - Validate complete rsyslog configuration
+    ansible.builtin.command:
+      argv:
+      - /usr/sbin/rsyslogd
+      - -N1
+    changed_when: false
+    when:
+    - not ansible_check_mode
+    - rsyslog_omfwd_prepared.results | map(attribute='stdout') | map('from_json') | map(attribute='actions') | sum > 0
+  rescue:
+  - name: Set rsyslog remote loghost - Restore configuration after validation failure
+    ansible.builtin.copy:
+      dest: '{{ item.item }}'
+      content: '{{ (item.stdout | from_json).original }}'
+      mode: '{{ (item.stdout | from_json).mode }}'
+      owner: '{{ (item.stdout | from_json).owner }}'
+      group: '{{ (item.stdout | from_json).group }}'
+    loop: '{{ rsyslog_omfwd_prepared.results }}'
+    no_log: true
+    when: not ansible_check_mode
+  - name: Set rsyslog remote loghost - Report forwarding validation failure
+    ansible.builtin.fail:
+      msg: Forwarding configuration did not pass native validation. Original files were restored. Check rsyslog syntax, TLS
+        transport packages, and site trust files before retrying.
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90372-4
+  - DISA-STIG-RHEL-10-200642
+  - NIST-800-53-AU-4(1)
+  - NIST-800-53-AU-9(2)
+  - NIST-800-53-CM-6(a)
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+  - rsyslog_remote_loghost
+
+- name: Set rsyslog remote loghost - Activate validated forwarding configuration
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted
+  when:
+  - DISA_STIG_RHEL_10_200642 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - rsyslog_remote_loghost | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - rsyslog_omfwd_edits is changed
   tags:
   - CCE-90372-4
   - DISA-STIG-RHEL-10-200642
