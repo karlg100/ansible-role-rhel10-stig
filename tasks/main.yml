@@ -39304,12 +39304,109 @@
   - mount_option_nosuid_remote_filesystems
   - no_reboot_needed
 
-- name: Check if chrony main config has active server/pool entries
+- name: Normalize the approved chrony time sources
+  ansible.builtin.set_fact:
+    chrony_approved_sources: '{{ var_multiple_time_servers.split('','') | map(''trim'') | map(''lower'') | unique | list }}'
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Validate approved chrony time source names
+  ansible.builtin.assert:
+    that:
+    - chrony_approved_sources | length > 0
+    - chrony_approved_sources | reject('match', '^[a-z0-9_.:%-]+$') | list | length == 0
+    fail_msg: Configure var_multiple_time_servers with comma-separated approved hostnames or IP addresses.
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Discover the remote Python interpreter
+  ansible.builtin.setup:
+    gather_subset:
+    - '!all'
+    - '!min'
+    - python
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Discover chrony configuration files and effective source declarations
   ansible.builtin.command:
-    cmd: grep -q '^[[:space:]]*\(server\|pool\)[[:space:]]\+[[:graph:]]\+' /etc/chrony.conf
-  register: chrony_conf_has_servers
+    argv:
+    - '{{ ansible_facts.python.executable }}'
+    - -c
+    - "import glob\nimport json\nimport os\nimport shlex\nimport sys\nfiles = []\nsources = []\nvisited = set()\nactive = set()\ndef read_config(path):\n    path = os.path.realpath(path)\n    if path in active:\n        raise ValueError(\"Recursive chrony include: \" + path)\n    if path in visited:\n        return\n    if not os.path.isfile(path):\n        raise ValueError(\"Expected a regular chrony configuration file: \" + path)\n    visited.add(path)\n    active.add(path)\n    files.append(path)\n    with open(path) as stream:\n        for raw in stream:\n            words = shlex.split(raw, comments=True)\n            if not words:\n                continue\n            key = words[0].lower()\n            if key in ('server', 'pool', 'peer'):\n                if len(words) < 2:\n                    raise ValueError(\"Missing chrony source in \" + path)\n                sources.append({'path': path, 'source': words[1].lower()})\n            elif key in ('include', 'confdir', 'sourcedir'):\n                selected = {}\n                for location in words[1:]:\n                    if not os.path.isabs(location):\n                        raise ValueError(\"Expected an absolute chrony include path: \" + location)\n                    pattern = location\n                    if key == 'confdir':\n                        pattern = os.path.join(location, '*.conf')\n                    elif key == 'sourcedir':\n                        pattern = os.path.join(location, '*.sources')\n                    for child in sorted(glob.glob(pattern)):\n                        if key == 'include':\n                            read_config(child)\n                        else:\n                            selected.setdefault(os.path.basename(child), child)\n                for name in sorted(selected):\n                    read_config(selected[name])\n    active.remove(path)\nif os.path.lexists(sys.argv[1]):\n    read_config(sys.argv[1])\nprint(json.dumps({'files': files, 'sources': sources}))\n"
+    - /etc/chrony.conf
+  register: chrony_configuration_discovery
   changed_when: false
-  failed_when: false
+  check_mode: false
   when:
   - DISA_STIG_RHEL_10_800040 | bool
   - chronyd_specify_remote_server | bool
@@ -39336,15 +39433,9 @@
   - medium_severity
   - no_reboot_needed
 
-- name: Extract sourcedir paths from chrony configuration
-  ansible.builtin.shell:
-    cmd: 'set -o pipefail
-
-      grep ''^[[:space:]]*sourcedir[[:space:]]\+'' /etc/chrony.conf | awk ''{print $2}'''
-    executable: /bin/bash
-  register: chrony_sourcedir_paths
-  changed_when: false
-  failed_when: false
+- name: Retain the discovered chrony configuration
+  ansible.builtin.set_fact:
+    chrony_configuration: '{{ chrony_configuration_discovery.stdout | from_json }}'
   when:
   - DISA_STIG_RHEL_10_800040 | bool
   - chronyd_specify_remote_server | bool
@@ -39355,7 +39446,6 @@
   - no_reboot_needed | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
   tags:
   - CCE-86811-7
   - DISA-STIG-RHEL-10-800040
@@ -39372,14 +39462,13 @@
   - medium_severity
   - no_reboot_needed
 
-- name: Check for server/pool entries in sourcedir .sources files
-  ansible.builtin.shell:
-    cmd: "for dir in {{ chrony_sourcedir_paths.stdout_lines | join(' ') }}; do\n  if [ -d \"$dir\" ]; then\n    grep -q -e\
-      \ '^[[:space:]]*server[[:space:]]\\+[[:graph:]]\\+' -e '^[[:space:]]*pool[[:space:]]\\+[[:graph:]]\\+' \"$dir\"/*.sources\
-      \ 2>/dev/null && exit 0\n  fi\ndone\nexit 1\n"
-  register: chrony_sourcedir_has_servers
-  changed_when: false
-  failed_when: false
+- name: Remove unapproved chrony time source declarations
+  ansible.builtin.replace:
+    path: '{{ item }}'
+    regexp: (?im)^[ \t]*(?:server|pool|peer)[ \t]+(?!(?:{{ chrony_approved_sources | map('regex_escape') | join('|') }})(?:[ \t\r]|$))[^\r\n]*(?:\r?\n|$)
+    replace: ''
+  loop: '{{ chrony_configuration.files }}'
+  register: chrony_unapproved_sources
   when:
   - DISA_STIG_RHEL_10_800040 | bool
   - chronyd_specify_remote_server | bool
@@ -39390,8 +39479,6 @@
   - no_reboot_needed | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - chrony_sourcedir_paths.stdout_lines | length > 0
   tags:
   - CCE-86811-7
   - DISA-STIG-RHEL-10-800040
@@ -39408,232 +39495,15 @@
   - medium_severity
   - no_reboot_needed
 
-- name: Extract confdir paths from chrony configuration
-  ansible.builtin.shell:
-    cmd: 'set -o pipefail
-
-      grep ''^[[:space:]]*confdir[[:space:]]\+'' /etc/chrony.conf | awk ''{print $2}'''
-    executable: /bin/bash
-  register: chrony_confdir_paths
-  changed_when: false
-  failed_when: false
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - (chrony_sourcedir_paths.stdout_lines | default([]) | length == 0 or chrony_sourcedir_has_servers.rc != 0)
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Check for server/pool entries in confdir .conf files
-  ansible.builtin.shell:
-    cmd: "for dir in {{ chrony_confdir_paths.stdout_lines | join(' ') }}; do\n  if [ -d \"$dir\" ]; then\n    grep -q -e '^[[:space:]]*server[[:space:]]\\\
-      +[[:graph:]]\\+' -e '^[[:space:]]*pool[[:space:]]\\+[[:graph:]]\\+' \"$dir\"/*.conf 2>/dev/null && exit 0\n  fi\ndone\n\
-      exit 1\n"
-  register: chrony_confdir_has_servers
-  changed_when: false
-  failed_when: false
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - chrony_confdir_paths.stdout_lines | default([]) | length > 0
-  - (chrony_sourcedir_paths.stdout_lines | default([]) | length == 0 or chrony_sourcedir_has_servers.rc != 0)
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Create sourcedir directory if needed
-  ansible.builtin.file:
-    path: '{{ chrony_sourcedir_paths.stdout_lines[0] }}'
-    state: directory
-    mode: '0755'
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - chrony_sourcedir_paths.stdout_lines | default([]) | length > 0
-  - chrony_sourcedir_has_servers.rc != 0
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Add remote time servers to sourcedir .sources file
-  ansible.builtin.lineinfile:
-    path: '{{ chrony_sourcedir_paths.stdout_lines[0] }}/ntp-servers.sources'
-    line: server {{ item }}
-    state: present
-    create: true
-    mode: '0644'
-  loop: '{{ var_multiple_time_servers.split(",") }}'
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - chrony_sourcedir_paths.stdout_lines | default([]) | length > 0
-  - chrony_sourcedir_has_servers.rc != 0
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Create confdir directory if needed
-  ansible.builtin.file:
-    path: '{{ chrony_confdir_paths.stdout_lines[0] }}'
-    state: directory
-    mode: '0755'
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - (chrony_sourcedir_paths.stdout_lines | default([]) | length == 0 or chrony_sourcedir_has_servers.rc != 0)
-  - chrony_confdir_paths.stdout_lines | default([]) | length > 0
-  - chrony_confdir_has_servers.rc != 0
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Add remote time servers to confdir .conf file
-  ansible.builtin.lineinfile:
-    path: '{{ chrony_confdir_paths.stdout_lines[0] }}/ntp-servers.conf'
-    line: server {{ item }}
-    state: present
-    create: true
-    mode: '0644'
-  loop: '{{ var_multiple_time_servers.split(",") }}'
-  when:
-  - DISA_STIG_RHEL_10_800040 | bool
-  - chronyd_specify_remote_server | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - (chrony_sourcedir_paths.stdout_lines | default([]) | length == 0 or chrony_sourcedir_has_servers.rc != 0)
-  - chrony_confdir_paths.stdout_lines | default([]) | length > 0
-  - chrony_confdir_has_servers.rc != 0
-  tags:
-  - CCE-86811-7
-  - DISA-STIG-RHEL-10-800040
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AU-8(1)(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.4.3
-  - PCI-DSSv4-10.6
-  - PCI-DSSv4-10.6.2
-  - chronyd_specify_remote_server
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-
-- name: Add remote time servers to main chrony configuration
+- name: Add missing approved chrony time sources
   ansible.builtin.lineinfile:
     path: /etc/chrony.conf
-    line: server {{ item }}
+    line: server {{ item }} iburst
     state: present
     create: true
-    mode: 420
-  loop: '{{ var_multiple_time_servers.split(",") }}'
+    mode: '0644'
+  loop: '{{ chrony_approved_sources | difference(chrony_configuration.sources | map(attribute=''source'') | list) }}'
+  register: chrony_missing_sources
   when:
   - DISA_STIG_RHEL_10_800040 | bool
   - chronyd_specify_remote_server | bool
@@ -39644,9 +39514,143 @@
   - no_reboot_needed | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"chrony" in ansible_facts.packages'
-  - chrony_conf_has_servers.rc != 0
-  - (chrony_sourcedir_paths.stdout_lines | default([]) | length == 0 or chrony_sourcedir_has_servers.rc != 0)
-  - (chrony_confdir_paths.stdout_lines | default([]) | length == 0 or chrony_confdir_has_servers.rc != 0)
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Discover chronyd configuration validation support
+  ansible.builtin.command:
+    argv:
+    - chronyd
+    - -h
+  register: chronyd_help
+  changed_when: false
+  check_mode: false
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  - chrony_unapproved_sources is changed or chrony_missing_sources is changed
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Validate the updated chrony configuration
+  ansible.builtin.command:
+    argv:
+    - chronyd
+    - -p
+    - -f
+    - /etc/chrony.conf
+  changed_when: false
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  - not ansible_check_mode
+  - chronyd_help.stdout | default('') is search('(?m)^\\s*-p(?:\\s|$)')
+  - chrony_unapproved_sources is changed or chrony_missing_sources is changed
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Discover whether chrony is running
+  ansible.builtin.service_facts: null
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  - chrony_unapproved_sources is changed or chrony_missing_sources is changed
+  tags:
+  - CCE-86811-7
+  - DISA-STIG-RHEL-10-800040
+  - NIST-800-171-03.03.02
+  - NIST-800-53-AU-8(1)(a)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.4.3
+  - PCI-DSSv4-10.6
+  - PCI-DSSv4-10.6.2
+  - chronyd_specify_remote_server
+  - configure_strategy
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+
+- name: Activate changed source configuration when chrony is running
+  ansible.builtin.service:
+    name: '{{ item }}'
+    state: restarted
+  loop:
+  - chronyd
+  - chrony
+  when:
+  - DISA_STIG_RHEL_10_800040 | bool
+  - chronyd_specify_remote_server | bool
+  - configure_strategy | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"chrony" in ansible_facts.packages'
+  - not ansible_check_mode
+  - chrony_unapproved_sources is changed or chrony_missing_sources is changed
+  - ((ansible_facts.services | default({})).get(item + '.service', (ansible_facts.services | default({})).get(item, {}))).get('state', '') == 'running'
   tags:
   - CCE-86811-7
   - DISA-STIG-RHEL-10-800040
