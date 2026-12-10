@@ -4117,8 +4117,7 @@
     no_extra_spaces: true
   register: result_ini
   when:
-  - DISA_STIG_RHEL_10_700700 | bool
-  - DISA_STIG_RHEL_10_700880 | bool
+  - (DISA_STIG_RHEL_10_700700 | bool) or (DISA_STIG_RHEL_10_700880 | bool)
   - dconf_gnome_disable_automount_open | bool
   - low_complexity | bool
   - medium_disruption | bool
@@ -4154,8 +4153,7 @@
     create: true
   register: result_lineinfile
   when:
-  - DISA_STIG_RHEL_10_700700 | bool
-  - DISA_STIG_RHEL_10_700880 | bool
+  - (DISA_STIG_RHEL_10_700700 | bool) or (DISA_STIG_RHEL_10_700880 | bool)
   - dconf_gnome_disable_automount_open | bool
   - low_complexity | bool
   - medium_disruption | bool
@@ -4186,8 +4184,7 @@
   ansible.builtin.command: dconf update
   changed_when: true
   when:
-  - DISA_STIG_RHEL_10_700700 | bool
-  - DISA_STIG_RHEL_10_700880 | bool
+  - (DISA_STIG_RHEL_10_700700 | bool) or (DISA_STIG_RHEL_10_700880 | bool)
   - dconf_gnome_disable_automount_open | bool
   - low_complexity | bool
   - medium_disruption | bool
@@ -4226,8 +4223,7 @@
     no_extra_spaces: true
   register: result_ini
   when:
-  - DISA_STIG_RHEL_10_700710 | bool
-  - DISA_STIG_RHEL_10_700890 | bool
+  - (DISA_STIG_RHEL_10_700710 | bool) or (DISA_STIG_RHEL_10_700890 | bool)
   - dconf_gnome_disable_autorun | bool
   - low_complexity | bool
   - low_severity | bool
@@ -4260,8 +4256,7 @@
     create: true
   register: result_lineinfile
   when:
-  - DISA_STIG_RHEL_10_700710 | bool
-  - DISA_STIG_RHEL_10_700890 | bool
+  - (DISA_STIG_RHEL_10_700710 | bool) or (DISA_STIG_RHEL_10_700890 | bool)
   - dconf_gnome_disable_autorun | bool
   - low_complexity | bool
   - low_severity | bool
@@ -4289,8 +4284,7 @@
   ansible.builtin.command: dconf update
   changed_when: true
   when:
-  - DISA_STIG_RHEL_10_700710 | bool
-  - DISA_STIG_RHEL_10_700890 | bool
+  - (DISA_STIG_RHEL_10_700710 | bool) or (DISA_STIG_RHEL_10_700890 | bool)
   - dconf_gnome_disable_autorun | bool
   - low_complexity | bool
   - low_severity | bool
@@ -4978,8 +4972,7 @@
     mode: 420
   register: result_ini
   when:
-  - DISA_STIG_RHEL_10_700820 | bool
-  - DISA_STIG_RHEL_10_700830 | bool
+  - (DISA_STIG_RHEL_10_700820 | bool) or (DISA_STIG_RHEL_10_700830 | bool)
   - dconf_gnome_disable_ctrlaltdel_reboot | bool
   - high_severity | bool
   - low_complexity | bool
@@ -5010,8 +5003,7 @@
     mode: 420
   register: result_lineinfile
   when:
-  - DISA_STIG_RHEL_10_700820 | bool
-  - DISA_STIG_RHEL_10_700830 | bool
+  - (DISA_STIG_RHEL_10_700820 | bool) or (DISA_STIG_RHEL_10_700830 | bool)
   - dconf_gnome_disable_ctrlaltdel_reboot | bool
   - high_severity | bool
   - low_complexity | bool
@@ -5037,8 +5029,7 @@
   ansible.builtin.command: dconf update
   changed_when: true
   when:
-  - DISA_STIG_RHEL_10_700820 | bool
-  - DISA_STIG_RHEL_10_700830 | bool
+  - (DISA_STIG_RHEL_10_700820 | bool) or (DISA_STIG_RHEL_10_700830 | bool)
   - dconf_gnome_disable_ctrlaltdel_reboot | bool
   - high_severity | bool
   - low_complexity | bool
@@ -74483,8 +74474,7 @@
     path: /etc/audit/auditd.conf
   register: file_exists
   when:
-  - DISA_STIG_RHEL_10_500025 | bool
-  - DISA_STIG_RHEL_10_900000 | bool
+  - (DISA_STIG_RHEL_10_500025 | bool) or (DISA_STIG_RHEL_10_900000 | bool)
   - configure_strategy | bool
   - file_permissions_etc_audit_auditd | bool
   - low_complexity | bool
@@ -74509,8 +74499,7 @@
     path: /etc/audit/auditd.conf
     mode: u-xs,g-xws,o-xwrt
   when:
-  - DISA_STIG_RHEL_10_500025 | bool
-  - DISA_STIG_RHEL_10_900000 | bool
+  - (DISA_STIG_RHEL_10_500025 | bool) or (DISA_STIG_RHEL_10_900000 | bool)
   - configure_strategy | bool
   - file_permissions_etc_audit_auditd | bool
   - low_complexity | bool
