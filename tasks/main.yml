@@ -53280,45 +53280,10 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Get audit log file from /etc/audit/auditd.conf
-  ansible.builtin.command: grep -iw ^log_file /etc/audit/auditd.conf
-  check_mode: false
-  failed_when: false
-  changed_when: false
-  register: log_file_exists
-  when:
-  - DISA_STIG_RHEL_10_400185 | bool
-  - file_permissions_var_log_audit | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - '"audit" in ansible_facts.packages'
-  - '"kernel-core" in ansible_facts.packages'
-  tags:
-  - CCE-90129-8
-  - CJIS-5.4.1.1
-  - DISA-STIG-RHEL-10-400185
-  - NIST-800-171-03.01.05
-  - NIST-800-171-03.03.08
-  - NIST-800-53-AC-6(1)
-  - NIST-800-53-AU-9(4)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-10.5
-  - PCI-DSSv4-10.3
-  - PCI-DSSv4-10.3.1
-  - file_permissions_var_log_audit
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-
-- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set audit log file path
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set Default Audit Log File Path
   ansible.builtin.set_fact:
-    log_file_path: '{{ (log_file_exists.stdout | default('''') | split('' '') | last) | default(''/var/log/audit/audit.log'',
-      true) }}'
+    log_file_path: /var/log/audit/audit.log
+    audit_log_file_entries: []
   when:
   - DISA_STIG_RHEL_10_400185 | bool
   - file_permissions_var_log_audit | bool
@@ -53348,12 +53313,10 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Get audit log group from /etc/audit/auditd.conf
-  ansible.builtin.command: grep -iw ^log_group /etc/audit/auditd.conf
-  check_mode: false
-  failed_when: false
-  changed_when: false
-  register: log_group_exists
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Check if /etc/audit/auditd.conf Exists
+  ansible.builtin.stat:
+    path: /etc/audit/auditd.conf
+  register: auditd_conf_stat
   when:
   - DISA_STIG_RHEL_10_400185 | bool
   - file_permissions_var_log_audit | bool
@@ -53364,6 +53327,107 @@
   - restrict_strategy | bool
   - '"audit" in ansible_facts.packages'
   - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Read /etc/audit/auditd.conf
+  ansible.builtin.slurp:
+    src: /etc/audit/auditd.conf
+  register: auditd_conf_read
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - auditd_conf_stat.stat.exists
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Find log_file Entries in /etc/audit/auditd.conf
+  ansible.builtin.set_fact:
+    audit_log_file_entries: '{{ auditd_conf_read.content | b64decode | regex_findall(''(?im)^[ \t]*log_file[ \t]*=[ \t]*(\S+)'') }}'
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - auditd_conf_read.content is defined
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set Audit Log File Path From /etc/audit/auditd.conf
+  ansible.builtin.set_fact:
+    log_file_path: '{{ audit_log_file_entries | last }}'
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  - audit_log_file_entries is defined
+  - audit_log_file_entries | length > 0
   tags:
   - CCE-90129-8
   - CJIS-5.4.1.1
@@ -53385,7 +53449,7 @@
 
 - name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set audit log group
   ansible.builtin.set_fact:
-    log_group: '{{ (log_group_exists.stdout | default('''') | split('' '') | last) | default(''root'', true) }}'
+    log_group: '{{ ((auditd_conf_read.content | default('''') | b64decode) | regex_findall(''(?im)^[ \t]*log_group[ \t]*=[ \t]*(\S+)'') | last) | default(''root'') }}'
   when:
   - DISA_STIG_RHEL_10_400185 | bool
   - file_permissions_var_log_audit | bool
@@ -53420,6 +53484,74 @@
     path: '{{ log_file_path }}'
     state: file
     mode: '{{ ''0600'' if log_group == ''root'' else ''0640'' }}'
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Find the rotated audit log files
+  ansible.builtin.find:
+    paths: '{{ log_file_path | dirname }}'
+    patterns: '{{ log_file_path | basename }}.*'
+  register: rotated_log_files
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set rotated audit log file permissions
+  ansible.builtin.file:
+    path: '{{ item.path }}'
+    mode: '{{ ''0600'' if log_group == ''root'' else ''0640'' }}'
+  loop: '{{ rotated_log_files.files }}'
   when:
   - DISA_STIG_RHEL_10_400185 | bool
   - file_permissions_var_log_audit | bool
