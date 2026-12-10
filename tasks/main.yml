@@ -53449,6 +53449,74 @@
   - no_reboot_needed
   - restrict_strategy
 
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Find the rotated audit log files
+  ansible.builtin.find:
+    paths: '{{ log_file_path | dirname }}'
+    patterns: '{{ log_file_path | basename }}.*'
+  register: rotated_log_files
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
+- name: System Audit Logs Must Have Mode 0640 or Less Permissive - Set rotated audit log file permissions
+  ansible.builtin.file:
+    path: '{{ item.path }}'
+    mode: '{{ ''0600'' if log_group == ''root'' else ''0640'' }}'
+  loop: '{{ rotated_log_files.files }}'
+  when:
+  - DISA_STIG_RHEL_10_400185 | bool
+  - file_permissions_var_log_audit | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"audit" in ansible_facts.packages'
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-90129-8
+  - CJIS-5.4.1.1
+  - DISA-STIG-RHEL-10-400185
+  - NIST-800-171-03.01.05
+  - NIST-800-171-03.03.08
+  - NIST-800-53-AC-6(1)
+  - NIST-800-53-AU-9(4)
+  - NIST-800-53-CM-6(a)
+  - PCI-DSS-Req-10.5
+  - PCI-DSSv4-10.3
+  - PCI-DSSv4-10.3.1
+  - file_permissions_var_log_audit
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
+
 - name: Set architecture for audit chmod tasks
   ansible.builtin.set_fact:
     audit_arch: b64
