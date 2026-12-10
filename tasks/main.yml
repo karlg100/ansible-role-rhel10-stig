@@ -47037,7 +47037,7 @@
 - name: Fix pam_cert_auth configuration in /etc/sssd/conf.d
   ansible.builtin.replace:
     path: '{{ item.path }}'
-    regexp: '[^#]*pam_cert_auth.*'
+    regexp: ^[ \t]*pam_cert_auth[ \t]*=[^\r\n]*$
     replace: pam_cert_auth = True
   with_items: '{{ sssd_conf_d_files.files }}'
   when:
@@ -47502,7 +47502,7 @@
 - name: Fix offline_credentials_expiration configuration in /etc/sssd/conf.d
   ansible.builtin.replace:
     path: '{{ item.path }}'
-    regexp: '[^#]*offline_credentials_expiration.*'
+    regexp: ^[ \t]*offline_credentials_expiration[ \t]*=[^\r\n]*$
     replace: offline_credentials_expiration = 1
   with_items: '{{ sssd_conf_d_files.files }}'
   when:
