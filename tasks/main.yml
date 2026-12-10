@@ -40005,7 +40005,7 @@
   - restrict_strategy | bool
   - '"kernel-core" in ansible_facts.packages'
   - ( "chrony" in ansible_facts.packages or "ntp" in ansible_facts.packages )
-  - chrony_d_conf_files is defined and chrony_d_conf_files.matched
+  - chrony_d_conf_files.matched | default(0) | int > 0
   tags:
   - CCE-88549-1
   - DISA-STIG-RHEL-10-800040
@@ -40035,7 +40035,7 @@
   - restrict_strategy | bool
   - '"kernel-core" in ansible_facts.packages'
   - ( "chrony" in ansible_facts.packages or "ntp" in ansible_facts.packages )
-  - chrony_d_conf_files is defined and chrony_d_conf_files.matched
+  - chrony_d_conf_files.matched | default(0) | int > 0
   tags:
   - CCE-88549-1
   - DISA-STIG-RHEL-10-800040
