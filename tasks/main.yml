@@ -39012,34 +39012,12 @@
   - no_reboot_needed
   - postfix_client_configure_mail_alias_postmaster
 
-- name: Prevent Unrestricted Mail Relaying
-  block:
-  - name: Check for duplicate values
-    ansible.builtin.lineinfile:
-      path: /etc/postfix/main.cf
-      create: true
-      regexp: (?i)^[ \t]*smtpd_client_restrictions\s*=\s*
-      mode: '0644'
-      state: absent
-    check_mode: true
-    changed_when: false
-    register: dupes
-  - name: Deduplicate values from /etc/postfix/main.cf
-    ansible.builtin.lineinfile:
-      path: /etc/postfix/main.cf
-      create: true
-      regexp: (?i)^[ \t]*smtpd_client_restrictions\s*=\s*
-      mode: '0644'
-      state: absent
-    when: dupes.found is defined and dupes.found > 1
-  - name: Insert correct line to /etc/postfix/main.cf
-    ansible.builtin.lineinfile:
-      path: /etc/postfix/main.cf
-      create: true
-      regexp: (?i)^[ \t]*smtpd_client_restrictions\s*=\s*
-      mode: '0644'
-      line: smtpd_client_restrictions = permit_mynetworks,reject
-      state: present
+- name: Prevent Unrestricted Mail Relaying - Check for the Postfix configuration file
+  ansible.builtin.stat:
+    path: /etc/postfix/main.cf
+    follow: true
+    get_checksum: false
+  register: postfix_relay_main_cf
   when:
   - DISA_STIG_RHEL_10_200692 | bool
   - low_complexity | bool
@@ -39050,6 +39028,253 @@
   - restrict_strategy | bool
   - '"kernel-core" in ansible_facts.packages'
   - '"postfix" in ansible_facts.packages'
+  tags:
+  - CCE-87792-8
+  - DISA-STIG-RHEL-10-200692
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - postfix_prevent_unrestricted_relay
+  - restrict_strategy
+- name: Prevent Unrestricted Mail Relaying - Resolve the target of a missing configuration file
+  ansible.builtin.stat:
+    path: /etc/postfix/main.cf
+    follow: false
+    get_checksum: false
+  register: postfix_relay_missing_path
+  when:
+  - DISA_STIG_RHEL_10_200692 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - postfix_prevent_unrestricted_relay | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"postfix" in ansible_facts.packages'
+  - not postfix_relay_main_cf.stat.exists
+  tags:
+  - CCE-87792-8
+  - DISA-STIG-RHEL-10-200692
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - postfix_prevent_unrestricted_relay
+  - restrict_strategy
+- name: Prevent Unrestricted Mail Relaying - Read the Postfix configuration file
+  ansible.builtin.slurp:
+    src: /etc/postfix/main.cf
+  register: postfix_relay_config
+  when:
+  - DISA_STIG_RHEL_10_200692 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - postfix_prevent_unrestricted_relay | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"postfix" in ansible_facts.packages'
+  - postfix_relay_main_cf.stat.exists
+  tags:
+  - CCE-87792-8
+  - DISA-STIG-RHEL-10-200692
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - postfix_prevent_unrestricted_relay
+  - restrict_strategy
+- name: Prevent Unrestricted Mail Relaying - Read the effective client restrictions
+  ansible.builtin.command:
+    argv:
+    - postconf
+    - -c
+    - /etc/postfix
+    - -h
+    - smtpd_client_restrictions
+  register: postfix_relay_current
+  changed_when: false
+  check_mode: false
+  when:
+  - DISA_STIG_RHEL_10_200692 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - postfix_prevent_unrestricted_relay | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"postfix" in ansible_facts.packages'
+  - postfix_relay_main_cf.stat.exists
+  tags:
+  - CCE-87792-8
+  - DISA-STIG-RHEL-10-200692
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - postfix_prevent_unrestricted_relay
+  - restrict_strategy
+- name: Prevent Unrestricted Mail Relaying - Determine whether client restrictions need updating
+  ansible.builtin.set_fact:
+    postfix_relay_needs_update: "{{ not postfix_relay_main_cf.stat.exists or\n   (postfix_relay_current.stdout | default('') | regex_findall('[^,\\s]+')) !=\n   ['permit_mynetworks', 'reject'] or\n   (postfix_relay_config.content | default('') | b64decode |\n    regex_findall('(?m)^smtpd_client_restrictions[ \\t]*=')) | length == 0 or\n   (postfix_relay_config.content | default('') | b64decode |\n    regex_findall('(?m)^smtpd_client_restrictions[ \\t]*=')) | length !=\n   (postfix_relay_config.content | default('') | b64decode |\n    regex_findall('(?m)^smtpd_client_restrictions[ \\t]*=[ \\t]*permit_mynetworks[ \\t]*[, \\t][ \\t]*reject[ \\t]*$')) | length }}"
+  when:
+  - DISA_STIG_RHEL_10_200692 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - postfix_prevent_unrestricted_relay | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"postfix" in ansible_facts.packages'
+  tags:
+  - CCE-87792-8
+  - DISA-STIG-RHEL-10-200692
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - postfix_prevent_unrestricted_relay
+  - restrict_strategy
+- name: Prevent Unrestricted Mail Relaying - Update the client restrictions
+  when:
+  - DISA_STIG_RHEL_10_200692 | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - postfix_prevent_unrestricted_relay | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  - '"postfix" in ansible_facts.packages'
+  - postfix_relay_needs_update | bool
+  block:
+  - name: Prevent Unrestricted Mail Relaying - Create a missing Postfix configuration file
+    ansible.builtin.copy:
+      dest: '{{ postfix_relay_missing_path.stat.lnk_source | default(''/etc/postfix/main.cf'') }}'
+      content: 'smtpd_client_restrictions = permit_mynetworks,reject
+
+        '
+      mode: '0644'
+    when: not postfix_relay_main_cf.stat.exists
+  - name: Prevent Unrestricted Mail Relaying - Would update the client restrictions
+    ansible.builtin.debug:
+      msg: Would set smtpd_client_restrictions to permit_mynetworks,reject
+    changed_when: true
+    when:
+    - ansible_check_mode
+    - postfix_relay_main_cf.stat.exists
+  - name: Prevent Unrestricted Mail Relaying - Prepare the complete client restriction assignments
+    when:
+    - not ansible_check_mode
+    - postfix_relay_main_cf.stat.exists
+    block:
+    - name: Prevent Unrestricted Mail Relaying - Create a private staging directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: postfix-relay-
+      register: postfix_relay_stage
+    - name: Prevent Unrestricted Mail Relaying - Stage the existing configuration
+      ansible.builtin.copy:
+        dest: '{{ postfix_relay_stage.path }}/main.cf'
+        content: '{{ postfix_relay_config.content | b64decode }}'
+        mode: '0600'
+    - name: Prevent Unrestricted Mail Relaying - Replace the staged client restrictions
+      ansible.builtin.command:
+        argv:
+        - postconf
+        - -c
+        - '{{ postfix_relay_stage.path }}'
+        - -e
+        - smtpd_client_restrictions = permit_mynetworks,reject
+      changed_when: true
+    - name: Prevent Unrestricted Mail Relaying - Read the corrected configuration
+      ansible.builtin.slurp:
+        src: '{{ postfix_relay_stage.path }}/main.cf'
+      register: postfix_relay_staged_config
+    - name: Prevent Unrestricted Mail Relaying - Install the corrected configuration
+      ansible.builtin.copy:
+        dest: /etc/postfix/main.cf
+        content: '{{ postfix_relay_staged_config.content | b64decode }}'
+        follow: true
+        mode: '{{ postfix_relay_main_cf.stat.mode }}'
+        owner: '{{ postfix_relay_main_cf.stat.uid }}'
+        group: '{{ postfix_relay_main_cf.stat.gid }}'
+  - name: Prevent Unrestricted Mail Relaying - Validate and activate the client restrictions
+    when: not ansible_check_mode
+    block:
+    - name: Prevent Unrestricted Mail Relaying - Verify the effective client restrictions
+      ansible.builtin.command:
+        argv:
+        - postconf
+        - -c
+        - /etc/postfix
+        - -h
+        - smtpd_client_restrictions
+      register: postfix_relay_verified
+      changed_when: false
+      failed_when: postfix_relay_verified.rc != 0 or postfix_relay_verified.stdout | trim != 'permit_mynetworks,reject'
+    - name: Prevent Unrestricted Mail Relaying - Check the Postfix configuration
+      ansible.builtin.command:
+        argv:
+        - postfix
+        - -c
+        - /etc/postfix
+        - check
+      changed_when: false
+    - name: Prevent Unrestricted Mail Relaying - Check whether Postfix is running
+      ansible.builtin.command:
+        argv:
+        - postfix
+        - -c
+        - /etc/postfix
+        - status
+      register: postfix_relay_status
+      changed_when: false
+      failed_when: postfix_relay_status.rc not in [0, 1]
+    - name: Prevent Unrestricted Mail Relaying - Reload an active Postfix instance
+      ansible.builtin.command:
+        argv:
+        - postfix
+        - -c
+        - /etc/postfix
+        - reload
+      changed_when: true
+      when: postfix_relay_status.rc == 0
+  rescue:
+  - name: Prevent Unrestricted Mail Relaying - Restore the original configuration after failure
+    ansible.builtin.copy:
+      dest: /etc/postfix/main.cf
+      content: '{{ postfix_relay_config.content | b64decode }}'
+      follow: true
+      mode: '{{ postfix_relay_main_cf.stat.mode }}'
+      owner: '{{ postfix_relay_main_cf.stat.uid }}'
+      group: '{{ postfix_relay_main_cf.stat.gid }}'
+    when:
+    - not ansible_check_mode
+    - postfix_relay_main_cf.stat.exists
+  - name: Prevent Unrestricted Mail Relaying - Remove the new configuration after failure
+    ansible.builtin.file:
+      path: '{{ postfix_relay_missing_path.stat.lnk_source | default(''/etc/postfix/main.cf'') }}'
+      state: absent
+    when:
+    - not ansible_check_mode
+    - not postfix_relay_main_cf.stat.exists
+  - name: Prevent Unrestricted Mail Relaying - Report the failed client restriction update
+    ansible.builtin.fail:
+      msg: The Postfix client restriction update failed. The original on-disk configuration was restored when possible; check the preceding failure before retrying. The running service state has not been verified.
+  always:
+  - name: Prevent Unrestricted Mail Relaying - Remove the private staging directory
+    ansible.builtin.file:
+      path: '{{ postfix_relay_stage.path }}'
+      state: absent
+    when:
+    - not ansible_check_mode
+    - postfix_relay_stage.path is defined
   tags:
   - CCE-87792-8
   - DISA-STIG-RHEL-10-200692
