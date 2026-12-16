@@ -41697,76 +41697,79 @@
   - restrict_strategy
   - sshd_set_keepalive
 
-- name: Set SSH Client Alive Count Max - Count parameter occurrences in included configuration files
+- name: Set SSH Client Alive Count Max - Count parameter occurrences in included
+          configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "ClientAliveCountMax"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "ClientAliveCountMax" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700660 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_keepalive | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700660 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_keepalive | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86794-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700660
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-12
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-2(5)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-SC-10
-  - PCI-DSS-Req-8.1.8
-  - PCI-DSSv4-8.2
-  - PCI-DSSv4-8.2.8
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_keepalive
+    - CCE-86794-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700660
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-12
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-2(5)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-SC-10
+    - PCI-DSS-Req-8.1.8
+    - PCI-DSSv4-8.2
+    - PCI-DSSv4-8.2.8
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_keepalive
 
-- name: Set SSH Client Alive Count Max - Total parameter occurrences in included configuration files
+- name: Set SSH Client Alive Count Max - Total parameter occurrences in included
+          configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700660 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_keepalive | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700660 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_keepalive | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86794-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700660
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-12
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-2(5)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-SC-10
-  - PCI-DSS-Req-8.1.8
-  - PCI-DSSv4-8.2
-  - PCI-DSSv4-8.2.8
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_keepalive
+    - CCE-86794-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700660
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-12
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-2(5)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-SC-10
+    - PCI-DSS-Req-8.1.8
+    - PCI-DSSv4-8.2
+    - PCI-DSSv4-8.2.8
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_keepalive
 
 - name: Set SSH Client Alive Count Max - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -42063,80 +42066,83 @@
   - restrict_strategy
   - sshd_set_idle_timeout
 
-- name: Set SSH Client Alive Interval - Count parameter occurrences in included configuration files
+- name: Set SSH Client Alive Interval - Count parameter occurrences in included
+          configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "ClientAliveInterval"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "ClientAliveInterval" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700930 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_idle_timeout | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700930 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_idle_timeout | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90362-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700930
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-12
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-2(5)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-SC-10
-  - PCI-DSS-Req-8.1.8
-  - PCI-DSSv4-8.2
-  - PCI-DSSv4-8.2.8
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_idle_timeout
+    - CCE-90362-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700930
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-12
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-2(5)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-SC-10
+    - PCI-DSS-Req-8.1.8
+    - PCI-DSSv4-8.2
+    - PCI-DSSv4-8.2.8
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_idle_timeout
 
-- name: Set SSH Client Alive Interval - Total parameter occurrences in included configuration files
+- name: Set SSH Client Alive Interval - Total parameter occurrences in included
+          configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700930 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_idle_timeout | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700930 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_idle_timeout | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90362-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700930
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-12
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-2(5)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-SC-10
-  - PCI-DSS-Req-8.1.8
-  - PCI-DSSv4-8.2
-  - PCI-DSSv4-8.2.8
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_idle_timeout
+    - CCE-90362-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700930
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-12
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-2(5)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-SC-10
+    - PCI-DSS-Req-8.1.8
+    - PCI-DSSv4-8.2
+    - PCI-DSSv4-8.2.8
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_idle_timeout
 
 - name: Set SSH Client Alive Interval - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -42441,78 +42447,81 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: Disable Host-Based Authentication - Count parameter occurrences in included configuration files
+- name: "Disable Host-Based Authentication - Count parameter occurrences in \
+        included configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "HostbasedAuthentication"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "HostbasedAuthentication" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700630 | bool
-  - disable_host_auth | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700630 | bool
+    - disable_host_auth | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88057-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700630
-  - NIST-800-171-03.04.02
-  - NIST-800-171-03.15.01
-  - NIST-800-172-03.04.02E
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-3
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSSv4-8.3
-  - PCI-DSSv4-8.3.1
-  - disable_host_auth
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
+    - CCE-88057-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700630
+    - NIST-800-171-03.04.02
+    - NIST-800-171-03.15.01
+    - NIST-800-172-03.04.02E
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-3
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSSv4-8.3
+    - PCI-DSSv4-8.3.1
+    - disable_host_auth
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
 
-- name: Disable Host-Based Authentication - Total parameter occurrences in included configuration files
+- name: "Disable Host-Based Authentication - Total parameter occurrences in \
+        included configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700630 | bool
-  - disable_host_auth | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700630 | bool
+    - disable_host_auth | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88057-5
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700630
-  - NIST-800-171-03.04.02
-  - NIST-800-171-03.15.01
-  - NIST-800-172-03.04.02E
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-3
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSSv4-8.3
-  - PCI-DSSv4-8.3.1
-  - disable_host_auth
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
+    - CCE-88057-5
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700630
+    - NIST-800-171-03.04.02
+    - NIST-800-171-03.15.01
+    - NIST-800-172-03.04.02E
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-3
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSSv4-8.3
+    - PCI-DSSv4-8.3.1
+    - disable_host_auth
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
 
 - name: Disable Host-Based Authentication - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -42656,7 +42665,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -42699,7 +42709,8 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: Disable Host-Based Authentication - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable Host-Based Authentication - set file mode for /etc/ssh/sshd\
+        _config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -42939,10 +42950,11 @@
   - restrict_strategy
   - sshd_disable_empty_passwords
 
-- name: Disable SSH Access via Empty Passwords - Count parameter occurrences in included configuration files
+- name: Disable SSH Access via Empty Passwords - Count parameter occurrences in
+          included configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "PermitEmptyPasswords"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "PermitEmptyPasswords" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
@@ -42976,10 +42988,12 @@
   - restrict_strategy
   - sshd_disable_empty_passwords
 
-- name: Disable SSH Access via Empty Passwords - Total parameter occurrences in included configuration files
+- name: Disable SSH Access via Empty Passwords - Total parameter occurrences in
+          included configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
   - DISA_STIG_RHEL_10_700610 | bool
   - high_severity | bool
@@ -43022,23 +43036,23 @@
   - sshd_disable_empty_passwords | bool
   - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86753-1
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700610
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - high_severity
-  - low_complexity
-  - low_disruption
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_empty_passwords
+    - CCE-86753-1
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700610
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - high_severity
+    - low_complexity
+    - low_disruption
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_empty_passwords
 
 - name: Disable SSH Access via Empty Passwords - Check if the parameter PermitEmptyPasswords is configured correctly in /etc/ssh/sshd_config
   ansible.builtin.lineinfile:
@@ -43049,33 +43063,33 @@
   changed_when: false
   register: _config_file_correctly
   when:
-  - DISA_STIG_RHEL_10_700610 | bool
-  - high_severity | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_empty_passwords | bool
-  - '"kernel-core" in ansible_facts.packages'
-  - _config_file_exists.stat.exists
+    - DISA_STIG_RHEL_10_700610 | bool
+    - high_severity | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_empty_passwords | bool
+    - '"kernel-core" in ansible_facts.packages'
+    - _config_file_exists.stat.exists
   tags:
-  - CCE-86753-1
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700610
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - high_severity
-  - low_complexity
-  - low_disruption
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_empty_passwords
+    - CCE-86753-1
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700610
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - high_severity
+    - low_complexity
+    - low_disruption
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_empty_passwords
 
 - name: Disable SSH Access via Empty Passwords - Check if the parameter PermitEmptyPasswords is configured correctly in /etc/ssh/sshd_config.d
   ansible.builtin.find:
@@ -43086,14 +43100,14 @@
     patterns: '*.conf'
   register: _config_dir_correctly
   when:
-  - DISA_STIG_RHEL_10_700610 | bool
-  - high_severity | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_empty_passwords | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700610 | bool
+    - high_severity | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_empty_passwords | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-86753-1
   - CJIS-5.5.6
@@ -43144,7 +43158,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -43185,7 +43200,8 @@
   - restrict_strategy
   - sshd_disable_empty_passwords
 
-- name: Disable SSH Access via Empty Passwords - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable SSH Access via Empty Passwords - set file mode for /etc/ssh\
+        /sshd_config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -43288,70 +43304,73 @@
   - restrict_strategy
   - sshd_disable_gssapi_auth
 
-- name: Disable GSSAPI Authentication - Count parameter occurrences in included configuration files
+- name: Disable GSSAPI Authentication - Count parameter occurrences in included
+          configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "GSSAPIAuthentication"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "GSSAPIAuthentication" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700510 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_gssapi_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700510 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_gssapi_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89145-7
-  - DISA-STIG-RHEL-10-700510
-  - NIST-800-171-03.04.02
-  - NIST-800-171-03.15.01
-  - NIST-800-172-03.04.02E
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_gssapi_auth
+    - CCE-89145-7
+    - DISA-STIG-RHEL-10-700510
+    - NIST-800-171-03.04.02
+    - NIST-800-171-03.15.01
+    - NIST-800-172-03.04.02E
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_gssapi_auth
 
-- name: Disable GSSAPI Authentication - Total parameter occurrences in included configuration files
+- name: Disable GSSAPI Authentication - Total parameter occurrences in included
+          configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700510 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_gssapi_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700510 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_gssapi_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89145-7
-  - DISA-STIG-RHEL-10-700510
-  - NIST-800-171-03.04.02
-  - NIST-800-171-03.15.01
-  - NIST-800-172-03.04.02E
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_gssapi_auth
+    - CCE-89145-7
+    - DISA-STIG-RHEL-10-700510
+    - NIST-800-171-03.04.02
+    - NIST-800-171-03.15.01
+    - NIST-800-172-03.04.02E
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_gssapi_auth
 
 - name: Disable GSSAPI Authentication - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -43483,7 +43502,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -43522,7 +43542,8 @@
   - restrict_strategy
   - sshd_disable_gssapi_auth
 
-- name: Disable GSSAPI Authentication - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable GSSAPI Authentication - set file mode for /etc/ssh/sshd_con\
+        fig.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -43617,64 +43638,67 @@
   - restrict_strategy
   - sshd_disable_kerb_auth
 
-- name: Disable Kerberos Authentication - Count parameter occurrences in included configuration files
+- name: "Disable Kerberos Authentication - Count parameter occurrences in in\
+        cluded configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "KerberosAuthentication"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "KerberosAuthentication" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700520 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_kerb_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700520 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_kerb_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90591-9
-  - DISA-STIG-RHEL-10-700520
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_kerb_auth
+    - CCE-90591-9
+    - DISA-STIG-RHEL-10-700520
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_kerb_auth
 
-- name: Disable Kerberos Authentication - Total parameter occurrences in included configuration files
+- name: "Disable Kerberos Authentication - Total parameter occurrences in in\
+        cluded configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700520 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_kerb_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700520 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_kerb_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90591-9
-  - DISA-STIG-RHEL-10-700520
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_kerb_auth
+    - CCE-90591-9
+    - DISA-STIG-RHEL-10-700520
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_kerb_auth
 
 - name: Disable Kerberos Authentication - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -43797,7 +43821,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -43833,7 +43858,8 @@
   - restrict_strategy
   - sshd_disable_kerb_auth
 
-- name: Disable Kerberos Authentication - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable Kerberos Authentication - set file mode for /etc/ssh/sshd_c\
+        onfig.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -43933,10 +43959,11 @@
   - restrict_strategy
   - sshd_disable_rhosts
 
-- name: Disable SSH Support for .rhosts Files - Count parameter occurrences in included configuration files
+- name: Disable SSH Support for .rhosts Files - Count parameter occurrences in
+          included configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "IgnoreRhosts"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "IgnoreRhosts" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
@@ -43969,19 +43996,21 @@
   - restrict_strategy
   - sshd_disable_rhosts
 
-- name: Disable SSH Support for .rhosts Files - Total parameter occurrences in included configuration files
+- name: Disable SSH Support for .rhosts Files - Total parameter occurrences in
+          included configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700530 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_rhosts | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700530 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_rhosts | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
   - CCE-87777-9
   - CJIS-5.5.6
@@ -44133,7 +44162,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -44156,24 +44186,25 @@
   - (_config_file_correctly.found == 0 and _config_dir_correctly.matched == 0) or ((_config_file_has_parameter.found | int)
     + (_config_dir_parameter_count | int)) != 1
   tags:
-  - CCE-87777-9
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700530
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_rhosts
+    - CCE-87777-9
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700530
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_rhosts
 
-- name: Disable SSH Support for .rhosts Files - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable SSH Support for .rhosts Files - set file mode for /etc/ssh/\
+        sshd_config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -44181,72 +44212,72 @@
     modification_time: preserve
     access_time: preserve
   when:
-  - DISA_STIG_RHEL_10_700530 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_rhosts | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700530 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_rhosts | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87777-9
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700530
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_rhosts
+    - CCE-87777-9
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700530
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_rhosts
 
 - name: Disable SSH Root Login - Check if the parameter PermitRootLogin is configured in /etc/ssh/sshd_config
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: (?i)^\s*{{ "PermitRootLogin"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "PermitRootLogin" | regex_escape }}\s+
     state: absent
   check_mode: true
   changed_when: false
   register: _config_file_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700620 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_root_login | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700620 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_root_login | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89730-6
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700620
-  - NIST-800-171-03.01.05
-  - NIST-800-171-03.01.06
-  - NIST-800-171-03.01.07
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-6(2)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - NIST-800-53-IA-2
-  - NIST-800-53-IA-2(5)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_root_login
+    - CCE-89730-6
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700620
+    - NIST-800-171-03.01.05
+    - NIST-800-171-03.01.06
+    - NIST-800-171-03.01.07
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-6(2)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - NIST-800-53-IA-2
+    - NIST-800-53-IA-2(5)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_root_login
 
 - name: Disable SSH Root Login - Check if the parameter PermitRootLogin is configured in /etc/ssh/sshd_config.d
   ansible.builtin.find:
@@ -44257,39 +44288,40 @@
     patterns: '*.conf'
   register: _config_dir_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700620 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_root_login | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700620 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_root_login | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89730-6
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700620
-  - NIST-800-171-03.01.05
-  - NIST-800-171-03.01.06
-  - NIST-800-171-03.01.07
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-6(2)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - NIST-800-53-IA-2
-  - NIST-800-53-IA-2(5)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_root_login
+    - CCE-89730-6
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700620
+    - NIST-800-171-03.01.05
+    - NIST-800-171-03.01.06
+    - NIST-800-171-03.01.07
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-6(2)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - NIST-800-53-IA-2
+    - NIST-800-53-IA-2(5)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_root_login
 
-- name: Disable SSH Root Login - Count parameter occurrences in included configuration files
+- name: "Disable SSH Root Login - Count parameter occurrences in included co\
+        nfiguration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
     regexp: (?i)^\s*{{ "PermitRootLogin"| regex_escape }}\s+
@@ -44331,10 +44363,12 @@
   - restrict_strategy
   - sshd_disable_root_login
 
-- name: Disable SSH Root Login - Total parameter occurrences in included configuration files
+- name: "Disable SSH Root Login - Total parameter occurrences in included co\
+        nfiguration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
   - DISA_STIG_RHEL_10_700620 | bool
   - low_complexity | bool
@@ -44667,64 +44701,67 @@
   - restrict_strategy
   - sshd_disable_user_known_hosts
 
-- name: Disable SSH Support for User Known Hosts - Count parameter occurrences in included configuration files
+- name: Disable SSH Support for User Known Hosts - Count parameter occurrences
+          in included configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "IgnoreUserKnownHosts"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "IgnoreUserKnownHosts" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700540 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_user_known_hosts | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700540 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_user_known_hosts | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87313-3
-  - DISA-STIG-RHEL-10-700540
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_user_known_hosts
+    - CCE-87313-3
+    - DISA-STIG-RHEL-10-700540
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_user_known_hosts
 
-- name: Disable SSH Support for User Known Hosts - Total parameter occurrences in included configuration files
+- name: Disable SSH Support for User Known Hosts - Total parameter occurrences
+          in included configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700540 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_user_known_hosts | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700540 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_user_known_hosts | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87313-3
-  - DISA-STIG-RHEL-10-700540
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_user_known_hosts
+    - CCE-87313-3
+    - DISA-STIG-RHEL-10-700540
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_user_known_hosts
 
 - name: Disable SSH Support for User Known Hosts - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -44975,62 +45012,65 @@
   - restrict_strategy
   - sshd_disable_x11_forwarding
 
-- name: Disable X11 Forwarding - Count parameter occurrences in included configuration files
+- name: "Disable X11 Forwarding - Count parameter occurrences in included co\
+        nfiguration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "X11Forwarding"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "X11Forwarding" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700550 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_x11_forwarding | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700550 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_x11_forwarding | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89476-6
-  - DISA-STIG-RHEL-10-700550
-  - NIST-800-53-CM-6(b)
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_x11_forwarding
+    - CCE-89476-6
+    - DISA-STIG-RHEL-10-700550
+    - NIST-800-53-CM-6(b)
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_x11_forwarding
 
-- name: Disable X11 Forwarding - Total parameter occurrences in included configuration files
+- name: "Disable X11 Forwarding - Total parameter occurrences in included co\
+        nfiguration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700550 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_disable_x11_forwarding | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700550 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_disable_x11_forwarding | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-89476-6
-  - DISA-STIG-RHEL-10-700550
-  - NIST-800-53-CM-6(b)
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_disable_x11_forwarding
+    - CCE-89476-6
+    - DISA-STIG-RHEL-10-700550
+    - NIST-800-53-CM-6(b)
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_disable_x11_forwarding
 
 - name: Disable X11 Forwarding - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -45150,7 +45190,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -45185,7 +45226,8 @@
   - restrict_strategy
   - sshd_disable_x11_forwarding
 
-- name: Disable X11 Forwarding - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Disable X11 Forwarding - set file mode for /etc/ssh/sshd_config.d/0\
+        0-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -45217,38 +45259,38 @@
 - name: Do Not Allow SSH Environment Options - Check if the parameter PermitUserEnvironment is configured in /etc/ssh/sshd_config
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: (?i)^\s*{{ "PermitUserEnvironment"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "PermitUserEnvironment" | regex_escape }}\s+
     state: absent
   check_mode: true
   changed_when: false
   register: _config_file_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700640 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_do_not_permit_user_env | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700640 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_do_not_permit_user_env | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87395-0
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700640
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_do_not_permit_user_env
+    - CCE-87395-0
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700640
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_do_not_permit_user_env
 
 - name: Do Not Allow SSH Environment Options - Check if the parameter PermitUserEnvironment is configured in /etc/ssh/sshd_config.d
   ansible.builtin.find:
@@ -45259,34 +45301,35 @@
     patterns: '*.conf'
   register: _config_dir_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700640 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_do_not_permit_user_env | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700640 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_do_not_permit_user_env | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87395-0
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700640
-  - NIST-800-171-03.15.01
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - NIST-800-53-CM-7(a)
-  - NIST-800-53-CM-7(b)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_do_not_permit_user_env
+    - CCE-87395-0
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700640
+    - NIST-800-171-03.15.01
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - NIST-800-53-CM-7(a)
+    - NIST-800-53-CM-7(b)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_do_not_permit_user_env
 
-- name: Do Not Allow SSH Environment Options - Count parameter occurrences in included configuration files
+- name: "Do Not Allow SSH Environment Options - Count parameter occurrences \
+        in included configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
     regexp: (?i)^\s*{{ "PermitUserEnvironment"| regex_escape }}\s+
@@ -45323,10 +45366,12 @@
   - restrict_strategy
   - sshd_do_not_permit_user_env
 
-- name: Do Not Allow SSH Environment Options - Total parameter occurrences in included configuration files
+- name: "Do Not Allow SSH Environment Options - Total parameter occurrences \
+        in included configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
   - DISA_STIG_RHEL_10_700640 | bool
   - low_complexity | bool
@@ -45491,7 +45536,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -45532,7 +45578,8 @@
   - restrict_strategy
   - sshd_do_not_permit_user_env
 
-- name: Do Not Allow SSH Environment Options - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Do Not Allow SSH Environment Options - set file mode for /etc/ssh/s\
+        shd_config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -45630,59 +45677,60 @@
 - name: Enable PAM - Count parameter occurrences in included configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "UsePAM"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "UsePAM" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_600640 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_pam | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_600640 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_pam | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87045-1
-  - DISA-STIG-RHEL-10-600640
-  - NIST-800-171-03.15.01
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_pam
+    - CCE-87045-1
+    - DISA-STIG-RHEL-10-600640
+    - NIST-800-171-03.15.01
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_pam
 
 - name: Enable PAM - Total parameter occurrences in included configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_600640 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_pam | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_600640 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_pam | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-87045-1
-  - DISA-STIG-RHEL-10-600640
-  - NIST-800-171-03.15.01
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_pam
+    - CCE-87045-1
+    - DISA-STIG-RHEL-10-600640
+    - NIST-800-171-03.15.01
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_pam
 
 - name: Enable PAM - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -45920,56 +45968,59 @@
   - restrict_strategy
   - sshd_enable_pubkey_auth
 
-- name: Enable Public Key Authentication - Count parameter occurrences in included configuration files
+- name: "Enable Public Key Authentication - Count parameter occurrences in i\
+        ncluded configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "PubkeyAuthentication"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "PubkeyAuthentication" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700600 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_pubkey_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700600 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_pubkey_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90625-5
-  - DISA-STIG-RHEL-10-700600
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_pubkey_auth
+    - CCE-90625-5
+    - DISA-STIG-RHEL-10-700600
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_pubkey_auth
 
-- name: Enable Public Key Authentication - Total parameter occurrences in included configuration files
+- name: "Enable Public Key Authentication - Total parameter occurrences in i\
+        ncluded configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700600 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_pubkey_auth | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700600 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_pubkey_auth | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-90625-5
-  - DISA-STIG-RHEL-10-700600
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_pubkey_auth
+    - CCE-90625-5
+    - DISA-STIG-RHEL-10-700600
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_pubkey_auth
 
 - name: Enable Public Key Authentication - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -46198,62 +46249,65 @@
   - restrict_strategy
   - sshd_enable_strictmodes
 
-- name: Enable Use of Strict Mode Checking - Count parameter occurrences in included configuration files
+- name: "Enable Use of Strict Mode Checking - Count parameter occurrences in\
+        \ included configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "StrictModes"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "StrictModes" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700560 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_strictmodes | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700560 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_strictmodes | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88037-7
-  - DISA-STIG-RHEL-10-700560
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-6
-  - NIST-800-53-CM-6(a)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_strictmodes
+    - CCE-88037-7
+    - DISA-STIG-RHEL-10-700560
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-6
+    - NIST-800-53-CM-6(a)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_strictmodes
 
-- name: Enable Use of Strict Mode Checking - Total parameter occurrences in included configuration files
+- name: "Enable Use of Strict Mode Checking - Total parameter occurrences in\
+        \ included configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700560 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_strictmodes | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700560 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_strictmodes | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88037-7
-  - DISA-STIG-RHEL-10-700560
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-6
-  - NIST-800-53-CM-6(a)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_strictmodes
+    - CCE-88037-7
+    - DISA-STIG-RHEL-10-700560
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-6
+    - NIST-800-53-CM-6(a)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_strictmodes
 
 - name: Enable Use of Strict Mode Checking - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -46373,7 +46427,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -46408,7 +46463,8 @@
   - restrict_strategy
   - sshd_enable_strictmodes
 
-- name: Enable Use of Strict Mode Checking - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Enable Use of Strict Mode Checking - set file mode for /etc/ssh/ssh\
+        d_config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -46440,35 +46496,35 @@
 - name: Enable SSH Warning Banner - Check if the parameter Banner is configured in /etc/ssh/sshd_config
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: (?i)^\s*{{ "Banner"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "Banner" | regex_escape }}\s+
     state: absent
   check_mode: true
   changed_when: false
   register: _config_file_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700010 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_warning_banner | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700010 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_warning_banner | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86539-4
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700010
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-8(a)
-  - NIST-800-53-AC-8(c)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-2.2.4
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_warning_banner
+    - CCE-86539-4
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700010
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-8(a)
+    - NIST-800-53-AC-8(c)
+    - NIST-800-53-CM-6(a)
+    - PCI-DSS-Req-2.2.4
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_warning_banner
 
 - name: Enable SSH Warning Banner - Check if the parameter Banner is configured in /etc/ssh/sshd_config.d
   ansible.builtin.find:
@@ -46479,31 +46535,32 @@
     patterns: '*.conf'
   register: _config_dir_has_parameter
   when:
-  - DISA_STIG_RHEL_10_700010 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_enable_warning_banner | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700010 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_enable_warning_banner | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86539-4
-  - CJIS-5.5.6
-  - DISA-STIG-RHEL-10-700010
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-AC-8(a)
-  - NIST-800-53-AC-8(c)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-2.2.4
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_enable_warning_banner
+    - CCE-86539-4
+    - CJIS-5.5.6
+    - DISA-STIG-RHEL-10-700010
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-AC-8(a)
+    - NIST-800-53-AC-8(c)
+    - NIST-800-53-CM-6(a)
+    - PCI-DSS-Req-2.2.4
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_enable_warning_banner
 
-- name: Enable SSH Warning Banner - Count parameter occurrences in included configuration files
+- name: "Enable SSH Warning Banner - Count parameter occurrences in included\
+        \ configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
     regexp: (?i)^\s*{{ "Banner"| regex_escape }}\s+
@@ -46537,10 +46594,12 @@
   - restrict_strategy
   - sshd_enable_warning_banner
 
-- name: Enable SSH Warning Banner - Total parameter occurrences in included configuration files
+- name: "Enable SSH Warning Banner - Total parameter occurrences in included\
+        \ configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
   - DISA_STIG_RHEL_10_700010 | bool
   - low_complexity | bool
@@ -46821,60 +46880,63 @@
   - restrict_strategy
   - sshd_print_last_log
 
-- name: Enable SSH Print Last Log - Count parameter occurrences in included configuration files
+- name: "Enable SSH Print Last Log - Count parameter occurrences in included\
+        \ configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "PrintLastLog"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "PrintLastLog" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700570 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_print_last_log | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700570 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_print_last_log | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88362-9
-  - DISA-STIG-RHEL-10-700570
-  - NIST-800-53-AC-9
-  - NIST-800-53-AC-9(1)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_print_last_log
+    - CCE-88362-9
+    - DISA-STIG-RHEL-10-700570
+    - NIST-800-53-AC-9
+    - NIST-800-53-AC-9(1)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_print_last_log
 
-- name: Enable SSH Print Last Log - Total parameter occurrences in included configuration files
+- name: "Enable SSH Print Last Log - Total parameter occurrences in included\
+        \ configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700570 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_print_last_log | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700570 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_print_last_log | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88362-9
-  - DISA-STIG-RHEL-10-700570
-  - NIST-800-53-AC-9
-  - NIST-800-53-AC-9(1)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_print_last_log
+    - CCE-88362-9
+    - DISA-STIG-RHEL-10-700570
+    - NIST-800-53-AC-9
+    - NIST-800-53-AC-9(1)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_print_last_log
 
 - name: Enable SSH Print Last Log - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -46991,7 +47053,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -47025,7 +47088,8 @@
   - restrict_strategy
   - sshd_print_last_log
 
-- name: Enable SSH Print Last Log - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Enable SSH Print Last Log - set file mode for /etc/ssh/sshd_config.\
+        d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
@@ -47107,56 +47171,59 @@
   - no_reboot_needed
   - sshd_rekey_limit
 
-- name: Force frequent session key renegotiation - Count parameter occurrences in included configuration files
+- name: Force frequent session key renegotiation - Count parameter occurrences
+          in included configuration files
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "RekeyLimit"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "RekeyLimit" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700650 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sshd_rekey_limit | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700650 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sshd_rekey_limit | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88356-1
-  - DISA-STIG-RHEL-10-700650
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sshd_rekey_limit
+    - CCE-88356-1
+    - DISA-STIG-RHEL-10-700650
+    - configure_strategy
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sshd_rekey_limit
 
-- name: Force frequent session key renegotiation - Total parameter occurrences in included configuration files
+- name: Force frequent session key renegotiation - Total parameter occurrences
+          in included configuration files
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700650 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sshd_rekey_limit | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700650 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sshd_rekey_limit | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-88356-1
-  - DISA-STIG-RHEL-10-700650
-  - configure_strategy
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sshd_rekey_limit
+    - CCE-88356-1
+    - DISA-STIG-RHEL-10-700650
+    - configure_strategy
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sshd_rekey_limit
 
 - name: Force frequent session key renegotiation - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -47393,70 +47460,73 @@
   - restrict_strategy
   - sshd_set_loglevel_verbose
 
-- name: Set SSH Daemon LogLevel to VERBOSE - Count parameter occurrences in included configuration files
+- name: "Set SSH Daemon LogLevel to VERBOSE - Count parameter occurrences in\
+        \ included configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "LogLevel"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "LogLevel" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_500215 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_loglevel_verbose | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_500215 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_loglevel_verbose | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86241-7
-  - DISA-STIG-RHEL-10-500215
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AC-17(1)
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_loglevel_verbose
+    - CCE-86241-7
+    - DISA-STIG-RHEL-10-500215
+    - NIST-800-171-03.03.02
+    - NIST-800-53-AC-17(1)
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_loglevel_verbose
 
-- name: Set SSH Daemon LogLevel to VERBOSE - Total parameter occurrences in included configuration files
+- name: "Set SSH Daemon LogLevel to VERBOSE - Total parameter occurrences in\
+        \ included configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_500215 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_set_loglevel_verbose | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_500215 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_set_loglevel_verbose | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86241-7
-  - DISA-STIG-RHEL-10-500215
-  - NIST-800-171-03.03.02
-  - NIST-800-53-AC-17(1)
-  - NIST-800-53-AC-17(a)
-  - NIST-800-53-CM-6(a)
-  - PCI-DSS-Req-2.2.4
-  - PCI-DSSv4-2.2
-  - PCI-DSSv4-2.2.6
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_set_loglevel_verbose
+    - CCE-86241-7
+    - DISA-STIG-RHEL-10-500215
+    - NIST-800-171-03.03.02
+    - NIST-800-53-AC-17(1)
+    - NIST-800-53-AC-17(a)
+    - NIST-800-53-CM-6(a)
+    - PCI-DSS-Req-2.2.4
+    - PCI-DSSv4-2.2
+    - PCI-DSSv4-2.2.6
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_set_loglevel_verbose
 
 - name: Set SSH Daemon LogLevel to VERBOSE - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -47718,60 +47788,61 @@
   - restrict_strategy
   - sshd_x11_use_localhost
 
-- name: Prevent remote hosts from connecting to the proxy display - Count parameter occurrences in included configuration
-    files
+- name: "Prevent remote hosts from connecting to the proxy display - Count p\
+        arameter occurrences in included configuration files"
   ansible.builtin.lineinfile:
     path: '{{ item.path }}'
-    regexp: (?i)^\s*{{ "X11UseLocalhost"| regex_escape }}\s+
+    regexp: (?i)^\s*{{ "X11UseLocalhost" | regex_escape }}\s+
     state: absent
   loop: '{{ _config_dir_has_parameter.files }}'
   check_mode: true
   changed_when: false
   register: _config_dir_parameter_occurrences
   when:
-  - DISA_STIG_RHEL_10_700580 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_x11_use_localhost | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700580 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_x11_use_localhost | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86528-7
-  - DISA-STIG-RHEL-10-700580
-  - NIST-800-53-CM-6(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_x11_use_localhost
+    - CCE-86528-7
+    - DISA-STIG-RHEL-10-700580
+    - NIST-800-53-CM-6(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_x11_use_localhost
 
-- name: Prevent remote hosts from connecting to the proxy display - Total parameter occurrences in included configuration
-    files
+- name: "Prevent remote hosts from connecting to the proxy display - Total p\
+        arameter occurrences in included configuration files"
   ansible.builtin.set_fact:
-    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results | map(attribute=''found'') | map(''int'') |
-      sum }}'
+    _config_dir_parameter_count: '{{ _config_dir_parameter_occurrences.results
+                                   | map(attribute=''found'') | map(''int'') |
+                                   sum }}'
   when:
-  - DISA_STIG_RHEL_10_700580 | bool
-  - low_complexity | bool
-  - low_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - restrict_strategy | bool
-  - sshd_x11_use_localhost | bool
-  - '"kernel-core" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_700580 | bool
+    - low_complexity | bool
+    - low_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - restrict_strategy | bool
+    - sshd_x11_use_localhost | bool
+    - '"kernel-core" in ansible_facts.packages'
   tags:
-  - CCE-86528-7
-  - DISA-STIG-RHEL-10-700580
-  - NIST-800-53-CM-6(b)
-  - low_complexity
-  - low_disruption
-  - medium_severity
-  - no_reboot_needed
-  - restrict_strategy
-  - sshd_x11_use_localhost
+    - CCE-86528-7
+    - DISA-STIG-RHEL-10-700580
+    - NIST-800-53-CM-6(b)
+    - low_complexity
+    - low_disruption
+    - medium_severity
+    - no_reboot_needed
+    - restrict_strategy
+    - sshd_x11_use_localhost
 
 - name: Prevent remote hosts from connecting to the proxy display - Check if /etc/ssh/sshd_config exists
   ansible.builtin.stat:
@@ -47887,7 +47958,8 @@
       state: absent
     with_items: '{{ _etc_ssh_sshd_config_d_has_parameter.files | default([]) }}'
     when: _etc_ssh_sshd_config_d_has_parameter.matched > 0
-  - name: Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+  - name: "Insert correct line to /etc/ssh/sshd_config.d/00-complianceascode\
+          -hardening.conf"
     ansible.builtin.lineinfile:
       path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
       create: true
@@ -47920,7 +47992,8 @@
   - restrict_strategy
   - sshd_x11_use_localhost
 
-- name: Prevent remote hosts from connecting to the proxy display - set file mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
+- name: "Prevent remote hosts from connecting to the proxy display - set fil\
+        e mode for /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf"
   ansible.builtin.file:
     path: /etc/ssh/sshd_config.d/00-complianceascode-hardening.conf
     mode: '0600'
