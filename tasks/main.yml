@@ -46785,53 +46785,55 @@
     follow: false
   register: sssd_certificate_snippets
   when:
-  - DISA_STIG_RHEL_10_701230 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - medium_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sssd_certificate_verification | bool
-  - '"sssd-common" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_701230 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - medium_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sssd_certificate_verification | bool
+    - '"sssd-common" in ansible_facts.packages'
   tags:
-  - CCE-86192-2
-  - DISA-STIG-RHEL-10-701230
-  - NIST-800-53-IA-2(11)
-  - configure_strategy
-  - low_complexity
-  - medium_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sssd_certificate_verification
+    - CCE-86192-2
+    - DISA-STIG-RHEL-10-701230
+    - NIST-800-53-IA-2(11)
+    - configure_strategy
+    - low_complexity
+    - medium_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sssd_certificate_verification
 
 - name: Check whether the main SSSD configuration exists
   ansible.builtin.stat:
     path: /etc/sssd/sssd.conf
   register: sssd_certificate_main_config
   when:
-  - DISA_STIG_RHEL_10_701230 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - medium_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sssd_certificate_verification | bool
-  - '"sssd-common" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_701230 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - medium_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sssd_certificate_verification | bool
+    - '"sssd-common" in ansible_facts.packages'
   tags:
-  - CCE-86192-2
-  - DISA-STIG-RHEL-10-701230
-  - NIST-800-53-IA-2(11)
-  - configure_strategy
-  - low_complexity
-  - medium_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sssd_certificate_verification
+    - CCE-86192-2
+    - DISA-STIG-RHEL-10-701230
+    - NIST-800-53-IA-2(11)
+    - configure_strategy
+    - low_complexity
+    - medium_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sssd_certificate_verification
 
 - name: Read SSSD certificate verification settings in precedence order
   ansible.builtin.slurp:
     src: '{{ item }}'
-  loop: '{{ ([''/etc/sssd/sssd.conf''] if sssd_certificate_main_config.stat.exists else []) + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
+  loop: "{{ (['/etc/sssd/sssd.conf'] if sssd_certificate_main_config.stat.ex\
+        ists else []) + (sssd_certificate_snippets.files | map(attribute='pa\
+        th') | sort | list) }}"
   register: sssd_certificate_configuration
   when:
   - DISA_STIG_RHEL_10_701230 | bool
@@ -46857,48 +46859,53 @@
   ansible.builtin.set_fact:
     sssd_certificate_options: ''
   when:
-  - DISA_STIG_RHEL_10_701230 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - medium_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sssd_certificate_verification | bool
-  - '"sssd-common" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_701230 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - medium_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sssd_certificate_verification | bool
+    - '"sssd-common" in ansible_facts.packages'
   tags:
-  - CCE-86192-2
-  - DISA-STIG-RHEL-10-701230
-  - NIST-800-53-IA-2(11)
-  - configure_strategy
-  - low_complexity
-  - medium_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sssd_certificate_verification
+    - CCE-86192-2
+    - DISA-STIG-RHEL-10-701230
+    - NIST-800-53-IA-2(11)
+    - configure_strategy
+    - low_complexity
+    - medium_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sssd_certificate_verification
 
 - name: Resolve effective SSSD certificate verification settings
   ansible.builtin.set_fact:
-    sssd_certificate_options: '{{ (item.content | b64decode | regex_findall(''(?ims)^\[sssd\][ \t]*\r?\n(.*?)(?=^\[|\Z)'') | join(''\n'') | regex_findall(''(?im)^[ \t]*certificate_verification[ \t]*=[ \t]*([^\r\n]*)'') | last) | default(sssd_certificate_options) }}'
+    sssd_certificate_options: "{{ (item.content | b64decode | regex_findall(\
+                              '(?ims)^\\[sssd\\][ \\t]*\\r?\\n(.*?)(?=^\\[|\
+                              \\Z)') | join('\\n') | regex_findall('(?im)^[ \
+                              \\t]*certificate_verification[ \\t]*=[ \\t]*([\
+                              ^\\r\\n]*)') | last) | default(sssd_certificat\
+                              e_options) }}"
   loop: '{{ sssd_certificate_configuration.results }}'
   when:
-  - DISA_STIG_RHEL_10_701230 | bool
-  - configure_strategy | bool
-  - low_complexity | bool
-  - medium_disruption | bool
-  - medium_severity | bool
-  - no_reboot_needed | bool
-  - sssd_certificate_verification | bool
-  - '"sssd-common" in ansible_facts.packages'
+    - DISA_STIG_RHEL_10_701230 | bool
+    - configure_strategy | bool
+    - low_complexity | bool
+    - medium_disruption | bool
+    - medium_severity | bool
+    - no_reboot_needed | bool
+    - sssd_certificate_verification | bool
+    - '"sssd-common" in ansible_facts.packages'
   tags:
-  - CCE-86192-2
-  - DISA-STIG-RHEL-10-701230
-  - NIST-800-53-IA-2(11)
-  - configure_strategy
-  - low_complexity
-  - medium_disruption
-  - medium_severity
-  - no_reboot_needed
-  - sssd_certificate_verification
+    - CCE-86192-2
+    - DISA-STIG-RHEL-10-701230
+    - NIST-800-53-IA-2(11)
+    - configure_strategy
+    - low_complexity
+    - medium_disruption
+    - medium_severity
+    - no_reboot_needed
+    - sssd_certificate_verification
 
 - name: Remove superseded SSSD certificate verification settings
   community.general.ini_file:
@@ -46907,7 +46914,9 @@
     option: certificate_verification
     state: absent
     mode: '0600'
-  loop: '{{ ([''/etc/sssd/sssd.conf''] if sssd_certificate_main_config.stat.exists else []) + (sssd_certificate_snippets.files | map(attribute=''path'') | sort | list) }}'
+  loop: "{{ (['/etc/sssd/sssd.conf'] if sssd_certificate_main_config.stat.ex\
+        ists else []) + (sssd_certificate_snippets.files | map(attribute='pa\
+        th') | sort | list) }}"
   when:
   - DISA_STIG_RHEL_10_701230 | bool
   - configure_strategy | bool
@@ -46929,12 +46938,17 @@
   - no_reboot_needed
   - sssd_certificate_verification
 
-- name: Configure SSSD certificate verification without disabling revocation checks
+- name: "Configure SSSD certificate verification without disabling revocatio\
+        n checks"
   community.general.ini_file:
     path: /etc/sssd/conf.d/certificate_verification.conf
     section: sssd
     option: certificate_verification
-    value: '{{ (sssd_certificate_options.split('','') | map(''trim'') | reject(''equalto'', '''') | reject(''equalto'', ''no_ocsp'') | reject(''equalto'', ''no_verification'') | reject(''match'', ''^ocsp_dgst='') | list + [''ocsp_dgst='' ~ var_sssd_certificate_verification_digest_function]) | join('', '') }}'
+    value: "{{ (sssd_certificate_options.split(',') | map('trim') | reject('\
+           equalto', '') | reject('equalto', 'no_ocsp') | reject('equalto', \
+           'no_verification') | reject('match', '^ocsp_dgst=') | list + ['oc\
+           sp_dgst=' ~ var_sssd_certificate_verification_digest_function]) |\
+           \ join(', ') }}"
     state: present
     mode: '0600'
   when:
