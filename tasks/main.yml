@@ -47526,10 +47526,11 @@
   - no_reboot_needed
   - sssd_offline_cred_expiration
 
-- name: Check the current permissions of /etc/usbguard/usbguard-daemon.conf to preserve them
+- name: Log USBGuard daemon audit events using Linux Audit - Inspect the daemon configuration
   ansible.builtin.stat:
     path: /etc/usbguard/usbguard-daemon.conf
-  register: kvp_mode_stat
+    follow: true
+  register: usbguard_auditbackend_stat
   when:
   - DISA_STIG_RHEL_10_200563 | bool
   - configure_strategy | bool
@@ -47552,35 +47553,7 @@
   - low_disruption
   - low_severity
   - no_reboot_needed
-
-- name: Log USBGuard daemon audit events using Linux Audit
-  block:
-  - name: Check for duplicate values
-    ansible.builtin.lineinfile:
-      path: /etc/usbguard/usbguard-daemon.conf
-      create: true
-      regexp: (?i)^[ \\t]*AuditBackend=
-      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0600'' }}'
-      state: absent
-    check_mode: true
-    changed_when: false
-    register: dupes
-  - name: Deduplicate values from /etc/usbguard/usbguard-daemon.conf
-    ansible.builtin.lineinfile:
-      path: /etc/usbguard/usbguard-daemon.conf
-      create: true
-      regexp: (?i)^[ \\t]*AuditBackend=
-      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0600'' }}'
-      state: absent
-    when: dupes.found is defined and dupes.found > 1
-  - name: Insert correct line to /etc/usbguard/usbguard-daemon.conf
-    ansible.builtin.lineinfile:
-      path: /etc/usbguard/usbguard-daemon.conf
-      create: true
-      regexp: (?i)^[ \\t]*AuditBackend=
-      mode: '{{ kvp_mode_stat.stat.mode if kvp_mode_stat.stat.exists else ''0600'' }}'
-      line: AuditBackend=LinuxAudit
-      state: present
+- name: Log USBGuard daemon audit events using Linux Audit - Configure an existing daemon configuration
   when:
   - DISA_STIG_RHEL_10_200563 | bool
   - configure_strategy | bool
@@ -47591,6 +47564,83 @@
   - no_reboot_needed | bool
   - ( ansible_architecture != "s390x" and "kernel-core" in ansible_facts.packages )
   - '"usbguard" in ansible_facts.packages'
+  - usbguard_auditbackend_stat.stat.exists
+  vars:
+    usbguard_auditbackend_line_pattern: (?m)^[ \t\f\v\r]*AuditBackend[ \t\f\v\r]*=[^\n]*
+    usbguard_auditbackend_full_line_pattern: (?m)^[ \t\f\v\r]*AuditBackend[ \t\f\v\r]*=[^\n]*(?:\n|$)
+    usbguard_auditbackend_compliant_pattern: ^[ \t\f\v\r]*AuditBackend[ \t\f\v\r]*=[ \t\f\v\r]*LinuxAudit[ \t\f\v\r]*$
+    usbguard_auditbackend_lf: '
+
+      '
+    usbguard_auditbackend_crlf: "\r\n"
+  block:
+  - name: Log USBGuard daemon audit events using Linux Audit - Require a regular daemon configuration
+    ansible.builtin.assert:
+      that: usbguard_auditbackend_stat.stat.isreg
+      fail_msg: USBGuard daemon configuration must resolve to a regular file.
+  - name: Log USBGuard daemon audit events using Linux Audit - Read the daemon configuration
+    ansible.builtin.slurp:
+      src: /etc/usbguard/usbguard-daemon.conf
+    register: usbguard_auditbackend_slurp
+  - name: Log USBGuard daemon audit events using Linux Audit - Prepare one active audit backend
+    ansible.builtin.set_fact:
+      usbguard_auditbackend_original: '{{ usbguard_auditbackend_slurp.content | b64decode }}'
+      usbguard_auditbackend_backend_change: "{%- set matches = (usbguard_auditbackend_slurp.content | b64decode) |\n   regex_findall(usbguard_auditbackend_line_pattern) -%}\n{{ not (matches | length == 1 and matches[0] is match(usbguard_auditbackend_compliant_pattern)) }}"
+      usbguard_auditbackend_content: "{%- set original = usbguard_auditbackend_slurp.content | b64decode -%} {%- set pattern = usbguard_auditbackend_line_pattern -%} {%- set matches = original | regex_findall(pattern) -%} {%- if matches | length == 1 -%} {{ original | regex_replace(pattern, 'AuditBackend=LinuxAudit') }} {%- else -%} {%- set remaining = original | regex_replace(usbguard_auditbackend_full_line_pattern, '') -%} {%- set newline = usbguard_auditbackend_crlf if usbguard_auditbackend_crlf in original else usbguard_auditbackend_lf -%} {{ remaining ~ (newline if remaining and not remaining.endswith(usbguard_auditbackend_lf) else '') ~\n   'AuditBackend=LinuxAudit' ~ (usbguard_auditbackend_lf if not original or original.endswith(usbguard_auditbackend_lf) else '') }}\n{%- endif -%}"
+  - name: Log USBGuard daemon audit events using Linux Audit - Inspect the current service state
+    ansible.builtin.command:
+      argv:
+      - systemctl
+      - show
+      - --property=ActiveState
+      - --property=SubState
+      - --property=UnitFileState
+      - usbguard.service
+    register: usbguard_auditbackend_service
+    changed_when: false
+    when:
+    - not ansible_check_mode
+    - usbguard_auditbackend_content != usbguard_auditbackend_original
+    - usbguard_auditbackend_backend_change | bool
+  - name: Log USBGuard daemon audit events using Linux Audit - Write and activate the audit backend
+    block:
+    - name: Log USBGuard daemon audit events using Linux Audit - Write the daemon configuration atomically
+      ansible.builtin.copy:
+        dest: /etc/usbguard/usbguard-daemon.conf
+        content: '{{ usbguard_auditbackend_content }}'
+        follow: true
+        mode: '{{ usbguard_auditbackend_stat.stat.mode }}'
+        owner: '{{ usbguard_auditbackend_stat.stat.uid }}'
+        group: '{{ usbguard_auditbackend_stat.stat.gid }}'
+      register: usbguard_auditbackend_write
+    - name: Log USBGuard daemon audit events using Linux Audit - Restart only a running unmasked daemon
+      ansible.builtin.command:
+        argv:
+        - systemctl
+        - try-restart
+        - usbguard.service
+      changed_when: true
+      when:
+      - not ansible_check_mode
+      - usbguard_auditbackend_write is changed
+      - usbguard_auditbackend_content != usbguard_auditbackend_original
+      - usbguard_auditbackend_backend_change | bool
+      - '''ActiveState=active'' in usbguard_auditbackend_service.stdout_lines'
+      - '''SubState=running'' in usbguard_auditbackend_service.stdout_lines'
+      - '''UnitFileState=masked'' not in usbguard_auditbackend_service.stdout_lines'
+      - '''UnitFileState=masked-runtime'' not in usbguard_auditbackend_service.stdout_lines'
+    rescue:
+    - name: Log USBGuard daemon audit events using Linux Audit - Restore the previous daemon configuration
+      ansible.builtin.copy:
+        dest: /etc/usbguard/usbguard-daemon.conf
+        content: '{{ usbguard_auditbackend_original }}'
+        follow: true
+        mode: '{{ usbguard_auditbackend_stat.stat.mode }}'
+        owner: '{{ usbguard_auditbackend_stat.stat.uid }}'
+        group: '{{ usbguard_auditbackend_stat.stat.gid }}'
+    - name: Log USBGuard daemon audit events using Linux Audit - Report unsuccessful activation
+      ansible.builtin.fail:
+        msg: USBGuard configuration or activation failed; the previous daemon configuration was restored.
   tags:
   - CCE-87152-5
   - DISA-STIG-RHEL-10-200563
