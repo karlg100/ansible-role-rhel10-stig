@@ -14503,13 +14503,73 @@
   - no_reboot_needed
   - restrict_strategy
 
-- name: Set Password Maximum Age
-  ansible.builtin.lineinfile:
-    create: true
-    dest: /etc/login.defs
-    regexp: ^PASS_MAX_DAYS
-    line: PASS_MAX_DAYS {{ var_accounts_maximum_age_login_defs }}
-    mode: 420
+- name: Set Password Maximum Age Without Raising a Shorter Policy
+  vars:
+    _accounts_maximum_age_line_feed: '
+
+      '
+    _accounts_maximum_age_lines: '{{ (_accounts_maximum_age_read.content | default('''') | b64decode).split(_accounts_maximum_age_line_feed) | select(''match'', ''^\s*PASS_MAX_DAYS'') | list }}'
+    _accounts_maximum_age_token: '{{ (_accounts_maximum_age_lines | first | default('''')) | regex_replace(''^[ \t]*PASS_MAX_DAYS[ \t]*'', '''') | regex_replace(''[ \t\r]+$'', '''') }}'
+    _accounts_maximum_age_value: '{{ (_accounts_maximum_age_token | int(base=16)) if (_accounts_maximum_age_token is match(''^[+]?0[xX]'')) else ((_accounts_maximum_age_token | int(base=8)) if (_accounts_maximum_age_token is match(''^[+]?0[0-7]*$'')) else (_accounts_maximum_age_token | int(base=10))) }}'
+    _accounts_maximum_age_nul: "\0"
+  block:
+  - name: Validate the selected maximum password-age ceiling
+    ansible.builtin.assert:
+      that:
+      - (var_accounts_maximum_age_login_defs | string) is match('^[1-9][0-9]*$')
+      - (var_accounts_maximum_age_login_defs | string) == (var_accounts_maximum_age_login_defs | int | string)
+      - var_accounts_maximum_age_login_defs | int <= 2147483647
+      fail_msg: var_accounts_maximum_age_login_defs must be a positive canonical decimal integer no greater than 2147483647. No password-age file change was made.
+      quiet: true
+  - name: Check whether the maximum password-age configuration file exists
+    ansible.builtin.stat:
+      path: /etc/login.defs
+      follow: true
+    register: _accounts_maximum_age_stat
+  - name: Read the current maximum password-age setting
+    ansible.builtin.slurp:
+      src: /etc/login.defs
+    register: _accounts_maximum_age_read
+    when: _accounts_maximum_age_stat.stat.exists
+  - name: Reject NUL bytes before interpreting the password-age file
+    ansible.builtin.assert:
+      that:
+      - _accounts_maximum_age_nul not in (_accounts_maximum_age_read.content | default('') | b64decode)
+      fail_msg: A NUL byte was found in /etc/login.defs. Native parsing is ambiguous; no file change was made.
+      quiet: true
+  - name: Require one unambiguous active maximum password-age directive
+    ansible.builtin.assert:
+      that:
+      - _accounts_maximum_age_lines | length <= 1
+      fail_msg: Multiple active PASS_MAX_DAYS directives were found in /etc/login.defs. Resolve the ambiguity before applying the ceiling; no file change was made.
+      quiet: true
+  - name: Require a supported native maximum password-age value
+    ansible.builtin.assert:
+      that:
+      - (_accounts_maximum_age_lines | length == 0) or ((_accounts_maximum_age_lines | first) is match('^[ \t]*PASS_MAX_DAYS[ \t]+(?:-1|[+]?(?:0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*))[ \t\r]*$'))
+      fail_msg: PASS_MAX_DAYS must contain one native integer token or exact -1. Empty, malformed, inline-comment and unsupported negative values require review; no file change was made.
+      quiet: true
+  - name: Reject maximum password-age values outside the native integer range
+    ansible.builtin.assert:
+      that:
+      - (_accounts_maximum_age_lines | length == 0) or (_accounts_maximum_age_value | int <= 2147483647)
+      fail_msg: PASS_MAX_DAYS exceeds the native integer range (2147483647). It cannot be safely interpreted; no file change was made.
+      quiet: true
+  - name: Preserve the special zero-day password-age policy for manual review
+    ansible.builtin.assert:
+      that:
+      - (_accounts_maximum_age_lines | length == 0) or (_accounts_maximum_age_value | int != 0)
+      fail_msg: PASS_MAX_DAYS resolves to zero, which can force password expiry. Refusing to increase this special policy; no file change was made.
+      quiet: true
+  - name: Set a missing or excessive maximum password age without raising a shorter policy
+    ansible.builtin.lineinfile:
+      path: /etc/login.defs
+      regexp: ^[ \t]*PASS_MAX_DAYS(?:[ \t].*|$)
+      line: PASS_MAX_DAYS {{ var_accounts_maximum_age_login_defs }}
+      create: true
+      mode: '0644'
+    when:
+    - (_accounts_maximum_age_lines | length == 0) or (_accounts_maximum_age_value | int == -1) or (_accounts_maximum_age_value | int > var_accounts_maximum_age_login_defs | int)
   when:
   - DISA_STIG_RHEL_10_600100 | bool
   - accounts_maximum_age_login_defs | bool
@@ -14574,9 +14634,48 @@
   - no_reboot_needed
   - restrict_strategy
 
+- name: Validate the selected existing-account password-age ceiling
+  ansible.builtin.assert:
+    that:
+    - (var_accounts_maximum_age_login_defs | string) is match('^[1-9][0-9]*$')
+    - (var_accounts_maximum_age_login_defs | string) == (var_accounts_maximum_age_login_defs | int | string)
+    - var_accounts_maximum_age_login_defs | int <= 2147483647
+    fail_msg: The selected maximum password age must be a positive canonical decimal integer no greater than 2147483647. No account was changed.
+    quiet: true
+  when:
+  - DISA_STIG_RHEL_10_600110 | bool
+  - accounts_password_set_max_life_existing | bool
+  - low_complexity | bool
+  - low_disruption | bool
+  - medium_severity | bool
+  - no_reboot_needed | bool
+  - restrict_strategy | bool
+  - '"kernel-core" in ansible_facts.packages'
+  tags:
+  - CCE-87137-6
+  - DISA-STIG-RHEL-10-600110
+  - NIST-800-171-03.15.01
+  - NIST-800-53-CM-6(a)
+  - NIST-800-53-IA-5(1)(d)
+  - NIST-800-53-IA-5(f)
+  - PCI-DSSv4-8.3
+  - PCI-DSSv4-8.3.9
+  - accounts_password_set_max_life_existing
+  - low_complexity
+  - low_disruption
+  - medium_severity
+  - no_reboot_needed
+  - restrict_strategy
 - name: Collect users with not correct maximum time period between password changes
   ansible.builtin.command:
-    cmd: awk -F':' '(/^[^:]+:[^!*]/ && ($5 > {{ var_accounts_maximum_age_login_defs }} || $5 == "")) {print $1}' /etc/shadow
+    argv:
+    - awk
+    - -F
+    - ':'
+    - -v
+    - max_days={{ var_accounts_maximum_age_login_defs | int }}
+    - "{\n    names[$1]++\n    if (/^[^:]+:[^!*]/) {\n        applicable[$1] = 1\n        value = $5\n        digits = value\n        sub(/^\\+/, \"\", digits)\n        sub(/^0+/, \"\", digits)\n        if (NF != 9 || (value != \"\" && value != \"-1\" &&\n            (value !~ /^\\+?[0-9]+$/ || digits == \"\" || length(digits) > 10 ||\n             (length(digits) == 10 && \"x\" digits > \"x2147483647\")))) {\n            invalid = 1\n        }\n        if (value == \"\" || value == \"-1\" ||\n            (value ~ /^\\+?[0-9]+$/ && value + 0 > max_days)) {\n            selected[$1] = 1\n        }\n    }\n}\nEND {\n    for (name in applicable) {\n        if (names[name] != 1) invalid = 1\n    }\n    if (invalid) {\n        print \"Ambiguous, malformed, out-of-range or zero maximum password age for an applicable account; review required before any account changes.\" > \"/dev/stderr\"\n        exit 2\n    }\n    for (name in selected) print name\n}"
+    - /etc/shadow
   register: user_names
   changed_when: false
   check_mode: false
